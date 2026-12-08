@@ -28,12 +28,6 @@ jobs:
       with:
         dotnet-version: 10.x.x
 
-    - name: Setup NuGet
-      uses: NuGet/setup-nuget@v4.0
-
-    - name: Restore dependencies
-      run: nuget restore $SOLUTION
-
     - name: Build
       run: dotnet build $SOLUTION --configuration $BUILD_CONFIG
 
