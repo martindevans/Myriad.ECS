@@ -682,14 +682,10 @@ public sealed partial class CommandBuffer
         var id = ComponentID<T>.ID;
         mod.Removes!.Add(id);
 
-        // Remove it from setters. Call to discard is required, in case this is a disposable value
+        // Remove it from setters. Call to Abandon is required for disposable values to ensure they are disposed.
         if (mod.Sets != null)
-        {
             if (mod.Sets.Remove(id, out var removed))
-            {
                 _setters.Abandon<T>(removed);
-            }
-        }
     }
 
     /// <summary>
