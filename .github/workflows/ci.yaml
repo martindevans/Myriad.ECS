@@ -14,27 +14,31 @@ jobs:
       id-token: write
       contents: read
 
+    env:
+      BUILD_CONFIG: 'Release'
+      SOLUTION: 'Myriad.ECS.sln'
+
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v7
 
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5.3.0
+      with:
+        dotnet-version: 10.x.x
+
     - name: Setup NuGet
-      uses: NuGet/setup-nuget@v4
+      uses: NuGet/setup-nuget@v4.0
 
     - name: Restore dependencies
       run: nuget restore $SOLUTION
 
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: 10.x.x
-
     - name: Build
-      run: dotnet build Myriad.ECS.sln --configuration Release
+      run: dotnet build $SOLUTION --configuration $BUILD_CONFIG
 
     - name: Run tests
-      run: dotnet test /p:Configuration=Release --verbosity normal
+      run: dotnet test $SOLUTION /p:Configuration=$BUILD_CONFIG --verbosity normal
 
     - name: Acquire Nuget publishing token
       uses: NuGet/login@v1.2.0
