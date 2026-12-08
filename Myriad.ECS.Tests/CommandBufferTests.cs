@@ -1307,6 +1307,51 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void ClearBufferDelayedResolve()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        var list0 = new List<Entity>();
+        var list1 = new List<Entity>();
+        var list2 = new List<Entity>();
+
+        // The second binding of each kind forces the pooled-list path in BufferedEntityData
+        var eb = cmd.Create();
+        eb.DelayedResolve(list0);
+        eb.DelayedResolve(list1);
+        eb.DelayedResolve(new DelayedResolveListWrapper(list2));
+        eb.DelayedResolve(new DelayedResolveListWrapper(list2));
+
+        cmd.Clear();
+        cmd.Playback().Dispose();
+
+        // The buffered entity was never created, so nothing should have been added to any collection
+        Assert.HasCount(0, list0);
+        Assert.HasCount(0, list1);
+        Assert.HasCount(0, list2);
+
+        // The buffer should still be usable after being cleared
+        var list3 = new List<Entity>();
+        var list4 = new List<Entity>();
+        var eb2 = cmd.Create();
+        eb2.DelayedResolve(list3);
+        eb2.DelayedResolve(list4);
+
+        using var _ = cmd.Playback();
+
+        Assert.HasCount(1, list3);
+        Assert.HasCount(1, list4);
+        Assert.Contains(eb2.Resolve(), list3);
+        Assert.Contains(eb2.Resolve(), list4);
+
+        // Check the original lists are still empty
+        Assert.HasCount(0, list0);
+        Assert.HasCount(0, list1);
+        Assert.HasCount(0, list2);
+    }
+
+    [TestMethod]
     public void RelationshipWithDeadEntity()
     {
         var world = new WorldBuilder().Build();

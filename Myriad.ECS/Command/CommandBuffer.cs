@@ -383,9 +383,22 @@ public sealed partial class CommandBuffer
 
         for (var i = 0; i < _bufferedSets.Count; i++)
         {
-            var setters = _bufferedSets[i].Setters;
-            setters.Clear();
-            Pool.Return(setters);
+            var item = _bufferedSets[i];
+
+            item.Setters.Clear();
+            Pool.Return(item.Setters);
+
+            if (item.DelayedResolves != null)
+            {
+                item.DelayedResolves.Clear();
+                Pool.Return(item.DelayedResolves);
+            }
+
+            if (item.DelayedResolvesTgts != null)
+            {
+                item.DelayedResolvesTgts.Clear();
+                Pool.Return(item.DelayedResolvesTgts);
+            }
         }
         _bufferedSets.Clear();
 
