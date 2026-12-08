@@ -69,15 +69,15 @@ public sealed partial class CommandBuffer
         // Use this resolver for this playback
         var resolver = _nextResolver;
 
-        // Create buffered entities.
-        CreateBufferedEntities(resolver, ref blocker);
-
         // Lazy command buffer accumulates any changes caused by applying this command buffer
         var lazy = new LazyCommandBuffer(World);
 
         // Delete entities, this must occur before structural changes because it may trigger new structural changes
         // by adding a new phantom component.
         DeleteEntities(ref lazy, ref blocker);
+
+        // Create buffered entities.
+        CreateBufferedEntities(resolver, ref blocker);
 
         // Structural changes (add/remove components)
         ApplyStructuralChanges(ref lazy, ref blocker);
@@ -214,6 +214,12 @@ public sealed partial class CommandBuffer
             if (isDummy)
             {
                 _setters.Dispose(mod.Sets, ref lazy);
+
+                if (mod.Sets != null)
+                    Pool.Return(mod.Sets);
+                if (mod.Removes != null)
+                    Pool.Return(mod.Removes);
+
                 continue;
             }
 

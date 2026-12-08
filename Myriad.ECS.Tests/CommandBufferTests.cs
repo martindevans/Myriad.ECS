@@ -717,6 +717,28 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void CreateThenDeleteByQuery()
+    {
+        var world = new WorldBuilder().Build();
+
+        // Query which matches the entity we're about to create
+        var query = new QueryBuilder().Include<Component0>().Build(world);
+
+        var buffer = new CommandBuffer(world);
+        var buffered = buffer.Create().Set(new Component0());
+        buffer.Delete(query);
+
+        using var resolver = buffer.Playback();
+        var entity = buffered.Resolve();
+
+        // The entity was created in the same buffer as the query delete.
+        // Query deletes operate on the world state as of playback start, so
+        // they must not delete entities created by the same buffer.
+        Assert.IsTrue(entity.IsAlive());
+        Assert.IsTrue(entity.HasComponent<Component0>());
+    }
+
+    [TestMethod]
     public void ModifyThenDelete()
     {
         var world = new WorldBuilder().Build();
