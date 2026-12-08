@@ -48,16 +48,38 @@ internal class ComponentSetterCollection
         return new SetterId(id, idx);
     }
 
+    /// <summary>
+    /// Overwrite a setter with a new value
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    /// <param name="index"></param>
+    /// <param name="value"></param>
     public void Overwrite<T>(SetterId index, T value) where T : IComponent
     {
         var id = ComponentID<T>.ID;
         ((GenericComponentList<T>)_components[id]).Overwrite(index, value);
     }
 
+    /// <summary>
+    /// Store a specific value in the setters list, this value has been discarded and will be disposed of
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    /// <param name="value"></param>
     public void Discard<T>(T value) where T : IComponent
     {
         var id = ComponentID<T>.ID;
         ((GenericComponentList<T>)_components[id]).Discard(value);
+    }
+
+    /// <summary>
+    /// Abandon a setter index, indicating that it will never be used
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    /// <param name="index"></param>
+    public void Abandon<T>(SetterId index) where T : IComponent
+    {
+        var id = ComponentID<T>.ID;
+        ((GenericComponentList<T>)_components[id]).Abandon(index);
     }
 
     public void Write(SetterId id, ref readonly EntityInfo entity)
@@ -139,12 +161,14 @@ internal class ComponentSetterCollection
         private static readonly IDisposer _disposer = Disposer<T>.Instance;
 
         private readonly List<T> _values = [ ];
-        private readonly List<T> _overwrittenDisposableValues = [];
+        private readonly List<T> _overwrittenDisposableValues = [ ];
+        private readonly List<SetterId> _abandonedValues = [ ];
 
         public void Clear()
         {
             _values.Clear();
             _overwrittenDisposableValues.Clear();
+            _abandonedValues.Clear();
         }
 
         public int Add(T value)
@@ -167,8 +191,15 @@ internal class ComponentSetterCollection
                 _overwrittenDisposableValues.Add(value);
         }
 
+        public void Abandon(SetterId index)
+        {
+            if (_disposer.Component.IsDisposableComponent)
+                _abandonedValues.Add(index);
+        }
+
         public void Recycle()
         {
+            Clear();
             Pool.Return(this);
         }
 
@@ -186,12 +217,21 @@ internal class ComponentSetterCollection
         {
             _disposer.DisposeAll(_overwrittenDisposableValues, ref lazy);
             _overwrittenDisposableValues.Clear();
+
+            foreach (var abandonedValue in _abandonedValues)
+                _disposer.Dispose(_values, abandonedValue.Index, ref lazy);
+            _abandonedValues.Clear();
         }
 
         public void DisposeAll(ref LazyCommandBuffer lazy)
         {
             _disposer.DisposeAll(_values, ref lazy);
+
             _disposer.DisposeAll(_overwrittenDisposableValues, ref lazy);
+            _overwrittenDisposableValues.Clear();
+
+            // No need to dispose abandoned values. We already disposed *all* values.
+            _abandonedValues.Clear();
         }
     }
     #endregion

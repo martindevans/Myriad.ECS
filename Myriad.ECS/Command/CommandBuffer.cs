@@ -216,9 +216,16 @@ public sealed partial class CommandBuffer
                 _setters.Dispose(mod.Sets, ref lazy);
 
                 if (mod.Sets != null)
+                {
+                    mod.Sets.Clear();
                     Pool.Return(mod.Sets);
+                }
+
                 if (mod.Removes != null)
+                {
+                    mod.Removes.Clear();
                     Pool.Return(mod.Removes);
+                }
 
                 continue;
             }
@@ -675,8 +682,14 @@ public sealed partial class CommandBuffer
         var id = ComponentID<T>.ID;
         mod.Removes!.Add(id);
 
-        // Remove it from the setters, if it's there
-        mod.Sets?.Remove(id);
+        // Remove it from setters. Call to discard is required, in case this is a disposable value
+        if (mod.Sets != null)
+        {
+            if (mod.Sets.Remove(id, out var removed))
+            {
+                _setters.Abandon<T>(removed);
+            }
+        }
     }
 
     /// <summary>

@@ -244,6 +244,68 @@ public class DisposableComponentTests
     }
 
     [TestMethod]
+    public void LeakFromCommandBufferSetRemoveConflict()
+    {
+        var w = new WorldBuilder().Build();
+
+        // boxed int will be incremented when dispose happens
+        var box = new BoxedInt();
+
+        var cmd = new CommandBuffer(w);
+
+        // Create an entity
+        var be = cmd.Create();
+        var resolver1 = cmd.Playback();
+        var entity = be.Resolve();
+        resolver1.Dispose();
+
+        // Attach a disposable component, then remove it again, both in the same buffer.
+        // The value is never applied to the entity, so it must still be disposed.
+        cmd.Set(entity, new TestDisposable(box));
+        cmd.Remove<TestDisposable>(entity);
+
+        // Nothing has been disposed yet
+        Assert.AreEqual(0, box.Value);
+
+        // Execute the buffer
+        cmd.Playback().Dispose();
+
+        // Ensure the component was disposed, even though it was never really even applied!
+        Assert.AreEqual(1, box.Value);
+    }
+
+    [TestMethod]
+    public void DoubleDisposeAfterSetRemoveAndClear()
+    {
+        var w = new WorldBuilder().Build();
+
+        // boxed int will be incremented when dispose happens
+        var box = new BoxedInt();
+
+        var cmd = new CommandBuffer(w);
+
+        // Create an entity
+        var be = cmd.Create();
+        var resolver1 = cmd.Playback();
+        var entity = be.Resolve();
+        resolver1.Dispose();
+
+        // Attach a disposable component, then remove it again, both in the same buffer.
+        // The value is never applied to the entity, so it must still be disposed... exactly once.
+        cmd.Set(entity, new TestDisposable(box));
+        cmd.Remove<TestDisposable>(entity);
+
+        // Nothing has been disposed yet
+        Assert.AreEqual(0, box.Value);
+
+        // Clear the buffer instead of playing it back
+        cmd.Clear();
+
+        // Ensure the component was disposed exactly once!
+        Assert.AreEqual(1, box.Value);
+    }
+
+    [TestMethod]
     public void LeakFromCommandBufferBufferedSetSetConflict()
     {
         var w = new WorldBuilder().Build();
