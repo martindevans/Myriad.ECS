@@ -295,6 +295,46 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void UseStaleBufferedEntityAsRelationTargetThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        // Generation 0 - create the entity which will later be used as a relation target
+        var staleTarget = buffer.Create();
+        buffer.Playback().Dispose();
+
+        // Generation 1 - `staleTarget` is no longer valid, but is still accepted as a relation target.
+        // It should be rejected here rather than being silently bound to the entity from the previous
+        // playback (or throwing part way through a later `Playback`).
+        var eb = buffer.Create();
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            eb.Set(new Relational1(), staleTarget);
+        });
+    }
+
+    [TestMethod]
+    public void UseStaleBufferedEntityAsRelationTargetOnExistingEntityThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        // Generation 0 - create the entity we'll set the relation onto, along with one that will go stale
+        var subject = buffer.Create();
+        var staleTarget = buffer.Create();
+        var resolver = buffer.Playback();
+        var subjectEntity = resolver[0];
+        resolver.Dispose();
+
+        // Generation 1 - `staleTarget` is no longer valid, but is still accepted as a relation target
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            buffer.Set(subjectEntity, new Relational1(), staleTarget);
+        });
+    }
+
+    [TestMethod]
     public void CreateEntityAndSet()
     {
         var world = new WorldBuilder().Build();

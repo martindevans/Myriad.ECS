@@ -36,7 +36,7 @@ public sealed partial class CommandBuffer
             _version = buffer._version;
         }
 
-        private void CheckIsMutable()
+        internal void CheckIsMutable()
         {
             if (_version != _buffer._version)
                 throw new InvalidOperationException("Cannot use `BufferedEntity` after `CommandBuffer` has been played");

@@ -524,6 +524,7 @@ public sealed partial class CommandBuffer
     {
         if (relation._buffer != this)
             throw new ArgumentException("Target of relation must be BufferedEntity from the same CommandBuffer", nameof(relation));
+        relation.CheckIsMutable();
 
         SetBuffered(id, value, duplicateMode);
         _bufferedRelationBindings.Create<T>(new BufferedEntity(id, this, _nextResolver), relation);
@@ -659,6 +660,7 @@ public sealed partial class CommandBuffer
     {
         if (relation._buffer != this)
             throw new ArgumentException("Target of relation must be BufferedEntity from the same CommandBuffer", nameof(relation));
+        relation.CheckIsMutable();
 
         InternalSet(entity, value);
         _unbufferedRelationBindings.Create<T>(entity, relation);
