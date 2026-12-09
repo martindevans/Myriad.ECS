@@ -1688,4 +1688,65 @@ public class CommandBufferTests
             Assert.AreEqual(1, c.Ref.TargetSetCount);
         }
     }
+
+    [TestMethod]
+    public void RemoveAfterUnbufferedRelationSetCancelsBinding()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        // Create entity `a` in a previous playback
+        var ab = cmd.Create();
+        var resolver = cmd.Playback();
+        var a = ab.Resolve();
+        resolver.Dispose();
+
+        // Relation target is a BufferedEntity created in the *current* buffer.
+        // Using the BufferedEntity overload creates an UnbufferedRelationBinder
+        // entry keyed on `a`.
+        var targetBuffered = cmd.Create();
+
+        // Set a relation on `a`, then cancel it with Remove<Relational1> in the same buffer.
+        // Remove must cancel both the pending set and the pending relation binding.
+        cmd.Set(a, new Relational1(), targetBuffered);
+        cmd.Remove<Relational1>(a);
+
+        // Playback must complete: `a` should not have Relational1 and the binding must
+        // not fire.
+        using var r = cmd.Playback();
+
+        var target = r[0];
+        Assert.IsTrue(target.IsAlive());
+        Assert.IsTrue(a.IsAlive());
+        Assert.IsFalse(a.HasComponent<Relational1>());
+    }
+
+    [TestMethod]
+    public void RemoveAfterUnbufferedRelationSetThenPlainSetDoesNotFireStaleBinding()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        // Create entity `a` in a previous playback
+        var ab = cmd.Create();
+        var resolver = cmd.Playback();
+        var a = ab.Resolve();
+        resolver.Dispose();
+
+        var targetBuffered = cmd.Create();
+
+        // Set a relation, cancel it with Remove, then set the component again *without*
+        // a relation. The cancelled binding must not fire during playback.
+        cmd.Set(a, new Relational1(), targetBuffered);
+        cmd.Remove<Relational1>(a);
+        cmd.Set(a, new Relational1());
+
+        using var r = cmd.Playback();
+        var target = r[0];
+
+        // The component is attached with a default (dead) target.
+        Assert.IsTrue(target.IsAlive());
+        Assert.IsTrue(a.HasComponent<Relational1>());
+        Assert.IsFalse(a.GetComponentRef<Relational1>().Target.IsAlive());
+    }
 }

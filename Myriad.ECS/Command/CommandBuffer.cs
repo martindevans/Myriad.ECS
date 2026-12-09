@@ -706,6 +706,9 @@ public sealed partial class CommandBuffer
         if (mod.Sets != null)
             if (mod.Sets.Remove(id, out var removed))
                 _setters.Abandon<T>(removed);
+
+        // Remove from relational bindings
+        _unbufferedRelationBindings.Destroy<T>(entity);
     }
 
     /// <summary>

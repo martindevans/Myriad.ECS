@@ -26,6 +26,17 @@ public partial class CommandBuffer
             concrete.Add(key, relation);
         }
 
+        public void Destroy<TComponent>(TKey key)
+            where TComponent : IComponent
+        {
+            // Get the resolver, or early exit if it doesn't exist
+            var c = ComponentID<TComponent>.ID;
+            if (!_resolvers.TryGetValue(c, out var resolver))
+                return;
+
+            resolver.Remove(key);
+        }
+
         protected abstract void Apply<TComponent>(Resolver buffer, Dictionary<TKey, BufferedEntity> bindings, ref Blocker blocker)
             where TComponent : IEntityRelationSetter;
 
@@ -56,6 +67,11 @@ public partial class CommandBuffer
                 _relationships[key] = relation;
             }
 
+            public void Remove(TKey key)
+            {
+                _relationships.Remove(key);
+            }
+
             public void Apply(Resolver buffer, BaseRelationBinder<TKey> binder, ref Blocker blocker)
             {
                 binder.Apply<TComponent>(buffer, _relationships, ref blocker);
@@ -73,6 +89,8 @@ public partial class CommandBuffer
             void Apply(Resolver buffer, BaseRelationBinder<TKey> binder, ref Blocker blocker);
 
             void Recycle();
+
+            void Remove(TKey key);
         }
     }
 
