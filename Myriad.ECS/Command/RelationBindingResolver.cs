@@ -1,6 +1,7 @@
 ﻿using Myriad.ECS.Allocations;
 using Myriad.ECS.Components;
 using Myriad.ECS.IDs;
+using Myriad.ECS.Worlds;
 
 namespace Myriad.ECS.Command;
 
@@ -104,8 +105,12 @@ public partial class CommandBuffer
             {
                 var tgt = tgtBuf.Resolve();
 
-                // Get entity info for the destination
-                var setOnEntityInfo = setOn.World.GetEntityInfo(setOn);
+                // Get entity info for the destination, skipping entities which have died since this was
+                // enqueued (e.g. deleted in this same buffer). There is nothing to set a relation on.
+                var dummy = default(EntityInfo);
+                ref var setOnEntityInfo = ref setOn.World.GetEntityInfo(setOn, ref dummy, out var isDummy);
+                if (isDummy)
+                    continue;
 
                 // Block on the archetype for the destination entity. We're not doing this through the
                 // `blocker` because it allows us to do a more fine-grained block on just this component.

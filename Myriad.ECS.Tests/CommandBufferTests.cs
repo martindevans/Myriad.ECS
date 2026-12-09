@@ -1494,6 +1494,44 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void UnbufferedRelationToBufferedTargetWithSourceDeletedInBuffer()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        // Create entity `a` in a previous playback
+        var ab = cmd.Create();
+        var resolver = cmd.Playback();
+        var a = ab.Resolve();
+        resolver.Dispose();
+
+        // Relation target is a BufferedEntity created in the *current* buffer.
+        // Using the BufferedEntity overload creates an UnbufferedRelationBinder
+        // entry keyed on `a`.
+        var targetBuffered = cmd.Create();
+
+        // Set a relation on `a`, then delete `a` in the same buffer
+        cmd.Set(a, new Relational1(), targetBuffered);
+        cmd.Delete(a);
+
+        // By the time relation bindings are applied, `a` is dead.
+        // The binding must be skipped, not throw.
+        // Bug: World.GetEntityInfo throws at RelationBindingResolver.cs:108
+        using var r1 = cmd.Playback();
+
+        // Target entity was still created correctly
+        var target = r1[0];
+        Assert.IsTrue(target.IsAlive());
+
+        // The buffer must be left clean: binders cleared, resolver swapped.
+        // A subsequent playback must work normally.
+        var eb = cmd.Create().Set(new Relational1(), target);
+        using var r2 = cmd.Playback();
+        var e = r2[0];
+        Assert.AreEqual(target, e.GetComponentRef<Relational1>().Target);
+    }
+
+    [TestMethod]
     public void DelayedResolveBufferedEntity()
     {
         var world = new WorldBuilder().Build();
