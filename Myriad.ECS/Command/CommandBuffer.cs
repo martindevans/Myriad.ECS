@@ -140,15 +140,29 @@ public sealed partial class CommandBuffer
         {
             foreach (var delete in _deletes)
             {
-                // If there are any modifications enqueue for this entity, delete them
-                if (_entityModifications.TryGetValue(delete, out var mods))
-                    _setters.Dispose(mods.Sets, ref lazy);
-
                 // Get info for this entity, early exiting on dead entities
                 var dummy = default(EntityInfo);
                 var info = World.GetEntityInfo(delete, ref dummy, out var isAlreadyDead);
                 if (isAlreadyDead)
+                {
+                    // If there are any modifications enqueued for this entity, delete them
+                    if (_entityModifications.Remove(delete, out var mod))
+                    {
+                        if (mod.Sets != null)
+                        {
+                            _setters.Dispose(mod.Sets, ref lazy, clear: true);
+                            Pool.Return(mod.Sets);
+                        }
+
+                        if (mod.Removes != null)
+                        {
+                            mod.Removes.Clear();
+                            Pool.Return(mod.Removes);
+                        }
+                    }
+
                     continue;
+                }
 
                 // Either mark it as a phantom, or really delete it
                 var archetype = info.Chunk.Archetype;
@@ -170,7 +184,7 @@ public sealed partial class CommandBuffer
                     {
                         if (mod.Sets != null)
                         {
-                            mod.Sets.Clear();
+                            _setters.Dispose(mod.Sets, ref lazy, clear: true);
                             Pool.Return(mod.Sets);
                         }
 
@@ -213,7 +227,7 @@ public sealed partial class CommandBuffer
             // Skip entities that have been deleted since this was enqueued
             if (isDummy)
             {
-                _setters.Dispose(mod.Sets, ref lazy);
+                _setters.Dispose(mod.Sets, ref lazy, clear:true);
 
                 if (mod.Sets != null)
                 {
@@ -277,8 +291,12 @@ public sealed partial class CommandBuffer
             var autodelete = _tempComponentIdSet.Contains(ComponentID<Phantom>.ID) && !destHasPhantomComponents;
             if (autodelete)
             {
-                // Delete entity, no blocking is safe because we blocked on the archetype
+                // Delete entity, not blocking is safe because we blocked on the archetype
                 World.DeleteImmediate(entity, ref lazy, block:false);
+
+                // Clean up any pending sets
+                if (mod.Sets != null)
+                    _setters.Dispose(mod.Sets, ref lazy, clear:true);
             }
             else
             {

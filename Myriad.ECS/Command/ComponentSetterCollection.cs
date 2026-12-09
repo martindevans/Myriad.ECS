@@ -93,7 +93,8 @@ internal class ComponentSetterCollection
     /// </summary>
     /// <param name="sets"></param>
     /// <param name="buffer"></param>
-    public void Dispose(Dictionary<ComponentID, SetterId>? sets, ref LazyCommandBuffer buffer)
+    /// <param name="clear">Should the dictionary be cleared</param>
+    public void Dispose(Dictionary<ComponentID, SetterId>? sets, ref LazyCommandBuffer buffer, bool clear)
     {
         if (sets != null)
         {
@@ -105,6 +106,9 @@ internal class ComponentSetterCollection
                 var list = _components[sid.ID];
                 list.Dispose(sid.Index, ref buffer);
             }
+
+            if (clear)
+                sets.Clear();
         }
     }
 
