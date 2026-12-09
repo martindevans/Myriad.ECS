@@ -1749,4 +1749,32 @@ public class CommandBufferTests
         Assert.IsTrue(a.HasComponent<Relational1>());
         Assert.IsFalse(a.GetComponentRef<Relational1>().Target.IsAlive());
     }
+
+    [TestMethod]
+    public void BufferedRelationSetDiscardKeepsFirstValueAndTarget()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        var targetA = cmd.Create();
+        var targetB = cmd.Create();
+        var e = cmd.Create();
+
+        // The second set is discarded, so the first value must survive entirely,
+        // including its relation target.
+        e.Set(new Relational2(default, 1), targetA);
+        e.Set(new Relational2(default, 2), targetB, CommandBuffer.DuplicateSet.Discard);
+
+        using var r = cmd.Playback();
+
+        var entity = r[2];
+        Assert.IsTrue(entity.IsAlive());
+        Assert.IsTrue(entity.HasComponent<Relational2>());
+
+        // The surviving value is the first one
+        Assert.AreEqual(1, entity.GetComponentRef<Relational2>().x);
+
+        // The relation target must be the one from the first (surviving) set, not the discarded one
+        Assert.AreEqual(r[0], entity.GetComponentRef<Relational2>().Target);
+    }
 }

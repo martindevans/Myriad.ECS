@@ -486,7 +486,7 @@ public sealed partial class CommandBuffer
         return new BufferedEntity(id, this, _nextResolver);
     }
 
-    private void SetBuffered<T>(uint id, T value, DuplicateSet duplicateMode)
+    private bool SetBuffered<T>(uint id, T value, DuplicateSet duplicateMode)
         where T : IComponent
     {
         Debug.Assert(id < _bufferedSets.Count, "Unknown entity ID in SetBuffered");
@@ -499,18 +499,23 @@ public sealed partial class CommandBuffer
 
         var key = ComponentID<T>.ID;
 
+        bool didSet;
+
         if (setters.TryGetValue(key, out var existing))
         {
             switch (duplicateMode)
             {
                 case DuplicateSet.Overwrite:
+                    didSet = true;
                     _setters.Overwrite(existing, value);
                     break;
                 case DuplicateSet.Discard:
+                    didSet = false;
                     if (key.IsDisposableComponent)
                         _setters.Discard(value);
                     break;
                 case DuplicateSet.Throw:
+                    didSet = false;
                     throw new InvalidOperationException("Cannot set the same component twice onto a buffered entity");
 
                 /* dotcover disable */
@@ -534,7 +539,11 @@ public sealed partial class CommandBuffer
                 bufferedData.ArchetypeKey = GetArchetypeKey(bufferedData.ArchetypeKey, key);
                 _bufferedSets[(int)id] = bufferedData;
             }
+
+            didSet = true;
         }
+
+        return didSet;
     }
 
     private void SetBuffered<T>(uint id, T value, BufferedEntity relation, DuplicateSet duplicateMode)
@@ -544,8 +553,8 @@ public sealed partial class CommandBuffer
             throw new ArgumentException("Target of relation must be BufferedEntity from the same CommandBuffer", nameof(relation));
         relation.CheckIsMutable();
 
-        SetBuffered(id, value, duplicateMode);
-        _bufferedRelationBindings.Create<T>(new BufferedEntity(id, this, _nextResolver), relation);
+        if (SetBuffered(id, value, duplicateMode))
+            _bufferedRelationBindings.Create<T>(new BufferedEntity(id, this, _nextResolver), relation);
     }
 
     private void BindDelayedResolve(uint id, ICollection<Entity> output)
