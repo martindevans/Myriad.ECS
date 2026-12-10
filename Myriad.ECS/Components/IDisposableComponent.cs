@@ -123,6 +123,12 @@ internal static class Disposer<T>
             chunk.GetRef<U>(rowIndex).Dispose(ref buffer);
         }
 
+        public void DisposeAll(Chunk chunk, ref LazyCommandBuffer buffer)
+        {
+            foreach (ref var item in chunk.GetSpan<U>())
+                item.Dispose(ref buffer);
+        }
+
         public void DisposeAll(IList list, ref LazyCommandBuffer buffer)
         {
             var arr = (List<U>)list;
@@ -145,6 +151,10 @@ internal static class Disposer<T>
         {
         }
 
+        public void DisposeAll(Chunk chunk, ref LazyCommandBuffer buffer)
+        {
+        }
+
         public void DisposeAll(IList list, ref LazyCommandBuffer buffer)
         {
         }
@@ -158,6 +168,8 @@ internal interface IDisposer
     void Dispose(IList list, int index, ref LazyCommandBuffer buffer);
 
     void Dispose(Chunk chunk, int rowIndex, ref LazyCommandBuffer buffer);
+
+    void DisposeAll(Chunk chunk, ref LazyCommandBuffer buffer);
 
     void DisposeAll(IList list, ref LazyCommandBuffer buffer);
 }

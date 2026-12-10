@@ -1,4 +1,5 @@
 ﻿using Myriad.ECS.Collections;
+using Myriad.ECS.Command;
 using Myriad.ECS.Components;
 using Myriad.ECS.IDs;
 using Myriad.ECS.Worlds;
@@ -646,29 +647,50 @@ public sealed class QueryDescription
         if (IsExcluded(id))
             return 0;
 
+        // Span of the single component ID we're going to access
         Span<ComponentID> component = stackalloc[] { id };
 
-        var count = 0;
-        foreach (var match in GetArchetypes())
+        // If this is a disposable component we need to dispose the old value
+        var disposer = id.IsDisposableComponent ? Disposer<T>.Instance : null;
+        var lazy = new LazyCommandBuffer(World);
+        try
         {
-            if (!match.Archetype.HasComponent(id))
-                continue;
-
-            count += match.Archetype.EntityCount;
-
-            // Wait for multithreaded access to this component in this archetype
-            match.Archetype.Block(component);
-
-            using var chunks = match.Archetype.GetChunkEnumerator();
-            while (chunks.MoveNext())
+            var count = 0;
+            foreach (var match in GetArchetypes())
             {
-                var chunk = chunks.Current;
-                var arr = chunk!.GetSpan<T>(id);
-                arr.Fill(item);
+                if (!match.Archetype.HasComponent(id))
+                    continue;
+
+                count += match.Archetype.EntityCount;
+
+                // Wait for multithreaded access to this component in this archetype
+                match.Archetype.Block(component);
+
+                // Enumerate chunks
+                using var chunks = match.Archetype.GetChunkEnumerator();
+                while (chunks.MoveNext())
+                {
+                    var chunk = chunks.Current;
+
+                    // If we're overwriting disposable values, dispose the old values
+                    disposer?.DisposeAll(chunk, ref lazy);
+
+                    // Overwrite values
+                    var arr = chunk!.GetSpan<T>(id);
+                    arr.Fill(item);
+                }
+            }
+
+            return count;
+        }
+        finally
+        {
+            if (lazy.TryGetBuffer(out var cmd))
+            {
+                cmd.Playback().Dispose();
+                World.ReturnCommandBuffer(cmd);
             }
         }
-
-        return count;
     }
     #endregion
 }

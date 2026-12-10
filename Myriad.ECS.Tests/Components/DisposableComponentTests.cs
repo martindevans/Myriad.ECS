@@ -469,4 +469,99 @@ public class DisposableComponentTests
         Assert.AreEqual(0, box1.Value);
         Assert.AreEqual(1, box2.Value);
     }
+
+    [TestMethod]
+    public void OverwriteExistingDisposableOnEntityDisposesOldValue()
+    {
+        var w = new WorldBuilder().Build();
+
+        // boxed int will be incremented when dispose happens
+        var box1 = new BoxedInt();
+        var box2 = new BoxedInt();
+
+        var cmd = new CommandBuffer(w);
+        var eb = cmd.Create().Set(new TestDisposable(box1));
+        using var resolver = cmd.Playback();
+        var entity = eb.Resolve();
+
+        // Overwrite the disposable component on the live entity. The entity already
+        // has this component, so no structural change occurs and the setter is
+        // written directly into the chunk.
+        cmd.Set(entity, new TestDisposable(box2));
+        cmd.Playback().Dispose();
+
+        // The overwritten value must be disposed, the new value must still be alive
+        Assert.AreEqual(1, box1.Value);
+        Assert.AreEqual(0, box2.Value);
+
+        // When the entity is finally destroyed the new value is disposed exactly once
+        cmd.Delete(entity);
+        cmd.Playback().Dispose();
+        Assert.AreEqual(1, box1.Value);
+        Assert.AreEqual(1, box2.Value);
+    }
+
+    [TestMethod]
+    public void OverwriteExistingDisposableOnEntityWhileAddingComponentDisposesOldValue()
+    {
+        var w = new WorldBuilder().Build();
+
+        // boxed int will be incremented when dispose happens
+        var box1 = new BoxedInt();
+        var box2 = new BoxedInt();
+
+        var cmd = new CommandBuffer(w);
+        var eb = cmd.Create().Set(new TestDisposable(box1));
+        using var resolver = cmd.Playback();
+        var entity = eb.Resolve();
+
+        // Overwrite the disposable and add a new component in the same buffer. The new
+        // component forces the entity to migrate to a new archetype, but the disposable
+        // is overwritten in place at the destination.
+        cmd.Set(entity, new TestDisposable(box2));
+        cmd.Set(entity, new ComponentInt32(42));
+        cmd.Playback().Dispose();
+
+        // The overwritten value must be disposed, the new value must still be alive
+        Assert.AreEqual(1, box1.Value);
+        Assert.AreEqual(0, box2.Value);
+
+        // When the entity is finally destroyed the new value is disposed exactly once
+        cmd.Delete(entity);
+        cmd.Playback().Dispose();
+        Assert.AreEqual(1, box1.Value);
+        Assert.AreEqual(1, box2.Value);
+    }
+
+    [TestMethod]
+    public void OverwriteDisposableViaQueryDisposesOldValues()
+    {
+        var w = new WorldBuilder().Build();
+
+        // boxed int will be incremented when dispose happens
+        var oldBox = new BoxedInt();
+        var newBox = new BoxedInt();
+
+        // Create 3 entities, all with old box attached
+        var cmd = new CommandBuffer(w);
+        var ebs = new List<CommandBuffer.BufferedEntity>(3);
+        for (var i = 0; i < 3; i++)
+            ebs.Add(cmd.Create().Set(new TestDisposable(oldBox)));
+        using var resolver = cmd.Playback();
+        var entities = ebs.Select(e => e.Resolve()).ToArray();
+
+        // Bulk overwrite replaces the disposable on every matching entity
+        Assert.AreEqual(3, w.Overwrite(new TestDisposable(newBox)));
+
+        // Every overwritten value must be disposed, none of the new values yet
+        Assert.AreEqual(3, oldBox.Value);
+        Assert.AreEqual(0, newBox.Value);
+
+        // When the entities are destroyed the new values are disposed exactly once each
+        foreach (var entity in entities)
+            cmd.Delete(entity);
+        cmd.Playback().Dispose();
+        Assert.AreEqual(3, oldBox.Value);
+        Assert.AreEqual(3, newBox.Value);
+    }
 }
