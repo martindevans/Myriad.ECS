@@ -634,6 +634,8 @@ public sealed partial class CommandBuffer
     public void Set<T>(Entity entity, T value)
         where T : IComponent
     {
+        if (entity.World != World)
+            throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
         if (typeof(T) == typeof(Phantom))
             throw new InvalidOperationException("Cannot manually attach `Phantom` component to an entity");
 
@@ -650,6 +652,9 @@ public sealed partial class CommandBuffer
     public void Set<T>(Entity entity, T value, BufferedEntity relation)
         where T : IEntityRelationSetter
     {
+        if (entity.World != World)
+            throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
+
         InternalSet(entity, value, relation);
     }
 
@@ -663,6 +668,11 @@ public sealed partial class CommandBuffer
     public void Set<T>(Entity entity, T value, Entity relation)
         where T : IEntityRelationSetter
     {
+        if (entity.World != World)
+            throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
+        if (relation.World != World)
+            throw new ArgumentException("Cannot Set<T> a relation targeting an Entity from another World", nameof(relation));
+
         value.Target = relation;
         InternalSet(entity, value);
     }
@@ -715,6 +725,8 @@ public sealed partial class CommandBuffer
     public void Remove<T>(Entity entity)
         where T : IComponent
     {
+        if (entity.World != World)
+            throw new ArgumentException("Cannot Remove<T> an Entity from another World", nameof(entity));
         if (typeof(T) == typeof(Phantom))
             throw new InvalidOperationException("Cannot remove `Phantom` component from an entity");
 
@@ -743,6 +755,17 @@ public sealed partial class CommandBuffer
     }
 
     /// <summary>
+    /// Delete an entity
+    /// </summary>
+    /// <param name="entity"></param>
+    public void Delete(Entity entity)
+    {
+        if (entity.World != World)
+            throw new ArgumentException("Cannot delete an Entity from another World", nameof(entity));
+        _deletes.Add(entity);
+    }
+
+    /// <summary>
     /// Bulk delete entities
     /// </summary>
     /// <param name="entities"></param>
@@ -751,7 +774,7 @@ public sealed partial class CommandBuffer
         _deletes.EnsureCapacity(_deletes.Count + entities.Count);
 
         foreach (var entity in entities)
-            _deletes.Add(entity.ID);
+            Delete(entity);
     }
 
     /// <summary>
@@ -760,7 +783,10 @@ public sealed partial class CommandBuffer
     /// <param name="entities"></param>
     public void Delete(List<EntityId> entities)
     {
-        _deletes.AddRange(entities);
+        _deletes.EnsureCapacity(_deletes.Count + entities.Count);
+
+        foreach (var entity in entities)
+            Delete(entity);
     }
 
     /// <summary>
