@@ -1341,6 +1341,34 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void ClearDisposesPendingAndDiscardsLazyFollowUp()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+        var box = new BoxedInt();
+
+        // Create an entity
+        var eb = cmd.Create();
+        using var resolver = cmd.Playback();
+        var entity = eb.Resolve();
+
+        // A pending disposable which, on disposal, bumps the counter and enqueues
+        // a delete onto the lazy buffer. Clear() must run the disposal but discard
+        // the enqueued follow-up work (exercising the lazy-buffer cleanup path).
+        cmd.Set(entity, new TestDisposableLazy(box) { Target = entity });
+
+        cmd.Clear();
+
+        // Disposal ran exactly once...
+        Assert.AreEqual(1, box.Value);
+        // ...and the follow-up delete was discarded, not executed
+        Assert.IsTrue(entity.IsAlive());
+
+        // The buffer is still usable afterwards
+        cmd.Playback().Dispose();
+    }
+
+    [TestMethod]
     public void ClearBufferRemove()
     {
         var world = new WorldBuilder().Build();
@@ -1813,5 +1841,100 @@ public class CommandBufferTests
 
         // The relation target must be the one from the first (surviving) set, not the discarded one
         Assert.AreEqual(r[0], entity.GetComponentRef<Relational2>().Target);
+    }
+
+    [TestMethod]
+    public void UnbufferedPlainSetAfterRelationSetDoesNotFireStaleBinding()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        // Create entity `a` in a previous playback
+        var ab = cmd.Create();
+        var resolver = cmd.Playback();
+        var a = ab.Resolve();
+        resolver.Dispose();
+
+        // Relation target is a BufferedEntity created in the *current* buffer, so the
+        // first Set registers a deferred (late-bound) relation binding on `a`.
+        var targetBuffered = cmd.Create();
+
+        // Set a relation on `a` with a deferred target, then overwrite it with a plain
+        // Set which supplies no relation. The second Set must behave as if the first
+        // never happened - the stale binding must not fire.
+        cmd.Set(a, new Relational1(), targetBuffered);
+        cmd.Set(a, new Relational1());
+
+        using var r = cmd.Playback();
+        var target = r[0];
+
+        Assert.IsTrue(target.IsAlive());
+        Assert.IsTrue(a.HasComponent<Relational1>());
+        // The component carries the default (dead) target from the second Set, not
+        // the resolved target from the stale binding of the first Set.
+        Assert.IsFalse(a.GetComponentRef<Relational1>().Target.IsAlive());
+    }
+
+    [TestMethod]
+    public void BufferedPlainSetOverwriteAfterRelationSetDoesNotFireStaleBinding()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        var eb = cmd.Create();
+        var targetBuffered = cmd.Create();
+
+        // First set: relation with a deferred BufferedEntity target.
+        eb.Set(new Relational1(), targetBuffered);
+
+        // Second set: plain overwrite with no relation. `Overwrite` promises the later
+        // value supersedes the earlier one - the stale binding must not fire.
+        eb.Set(new Relational1(), CommandBuffer.DuplicateSet.Overwrite);
+
+        using var r = cmd.Playback();
+
+        var ebEntity = r[0];
+        var target = r[1];
+
+        Assert.IsTrue(target.IsAlive());
+        Assert.IsTrue(ebEntity.HasComponent<Relational1>());
+        // The component carries the default (dead) target from the second Set, not
+        // the resolved target from the stale binding of the first Set.
+        Assert.IsFalse(ebEntity.GetComponentRef<Relational1>().Target.IsAlive());
+    }
+
+    [TestMethod]
+    public void UnbufferedExplicitTargetSetAfterRelationSetDoesNotFireStaleBinding()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        // Create entity `a` and an explicit relation target in a previous playback
+        var ab = cmd.Create();
+        var tb = cmd.Create();
+        var resolver = cmd.Playback();
+        var a = ab.Resolve();
+        var explicitTarget = tb.Resolve();
+        resolver.Dispose();
+
+        // Relation target is a BufferedEntity created in the *current* buffer, so the
+        // first Set registers a deferred (late-bound) relation binding on `a`.
+        var targetBuffered = cmd.Create();
+
+        // First set: relation with a deferred target.
+        cmd.Set(a, new Relational1(), targetBuffered);
+
+        // Second set: relation with an explicit, eagerly-resolved Entity target. The
+        // stale binding must not fire and clobber the explicit target.
+        cmd.Set(a, new Relational1(), explicitTarget);
+
+        using var r = cmd.Playback();
+        var target = r[0];
+
+        Assert.IsTrue(target.IsAlive());
+        Assert.IsTrue(a.HasComponent<Relational1>());
+        // The component carries the explicit target from the second Set, not the
+        // resolved target from the stale binding of the first Set.
+        Assert.AreEqual(explicitTarget, a.GetComponentRef<Relational1>().Target);
     }
 }

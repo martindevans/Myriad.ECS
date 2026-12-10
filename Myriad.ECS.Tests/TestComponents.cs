@@ -136,3 +136,22 @@ public readonly record struct TestDisposablePhantom
         _box.Value++;
     }
 }
+
+public record struct TestDisposableLazy
+    : IDisposableComponent
+{
+    private readonly BoxedInt _box;
+
+    public Entity Target { get; set; }
+
+    public TestDisposableLazy(BoxedInt box)
+    {
+        _box = box;
+    }
+
+    public void Dispose(ref LazyCommandBuffer lazy)
+    {
+        _box.Value++;
+        lazy.CommandBuffer.Delete(Target);
+    }
+}

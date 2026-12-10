@@ -12,6 +12,13 @@ public partial class CommandBuffer
     {
         private readonly Dictionary<ComponentID, IInternalResolver> _resolvers = [ ];
 
+        protected World World { get; }
+
+        public BaseRelationBinder(World world)
+        {
+            World = world;
+        }
+
         public void Create<TComponent>(TKey key, BufferedEntity relation)
             where TComponent : IEntityRelationSetter
         {
@@ -97,6 +104,11 @@ public partial class CommandBuffer
     private class BufferedRelationBinder
         : BaseRelationBinder<BufferedEntity>
     {
+        public BufferedRelationBinder(World world)
+            : base(world)
+        {
+        }
+
         protected override void Apply<TComponent>(Resolver buffer, Dictionary<BufferedEntity, BufferedEntity> bindings, ref Blocker blocker)
         {
             foreach (var (setOnBuf, tgtBuf) in bindings)
@@ -112,9 +124,14 @@ public partial class CommandBuffer
     }
 
     private class UnbufferedRelationBinder
-        : BaseRelationBinder<Entity>
+        : BaseRelationBinder<EntityId>
     {
-        protected override void Apply<TComponent>(Resolver buffer, Dictionary<Entity, BufferedEntity> bindings, ref Blocker blocker)
+        public UnbufferedRelationBinder(World world)
+            : base(world)
+        {
+        }
+
+        protected override void Apply<TComponent>(Resolver buffer, Dictionary<EntityId, BufferedEntity> bindings, ref Blocker blocker)
         {
             var cid = ComponentID<TComponent>.ID;
             Span<ComponentID> cidSpan = stackalloc ComponentID[1] { cid };
@@ -126,7 +143,7 @@ public partial class CommandBuffer
                 // Get entity info for the destination, skipping entities which have died since this was
                 // enqueued (e.g. deleted in this same buffer). There is nothing to set a relation on.
                 var dummy = default(EntityInfo);
-                ref var setOnEntityInfo = ref setOn.World.GetEntityInfo(setOn, ref dummy, out var isDummy);
+                ref var setOnEntityInfo = ref World.GetEntityInfo(setOn, ref dummy, out var isDummy);
                 if (isDummy)
                     continue;
 

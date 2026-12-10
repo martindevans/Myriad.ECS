@@ -36,8 +36,8 @@ public sealed partial class CommandBuffer
 
     private readonly OrderedListSet<ComponentID> _tempComponentIdSet = [ ];
 
-    private readonly BufferedRelationBinder _bufferedRelationBindings = new();
-    private readonly UnbufferedRelationBinder _unbufferedRelationBindings = new();
+    private readonly BufferedRelationBinder _bufferedRelationBindings;
+    private readonly UnbufferedRelationBinder _unbufferedRelationBindings;
 
     private readonly OrderedListSet<long> _tmpBlockSet = [ ];
     
@@ -53,6 +53,9 @@ public sealed partial class CommandBuffer
 
         _nextResolver = Pool<Resolver>.Get();
         _nextResolver.Configure(this);
+
+        _bufferedRelationBindings = new(world);
+        _unbufferedRelationBindings = new(world);
     }
 
     #region playback
@@ -463,8 +466,12 @@ public sealed partial class CommandBuffer
         _nextResolver = Pool<Resolver>.Get();
         _nextResolver.Configure(this);
 
+        // If a lazy buffer was created, clear it and return to the pool
         if (lazy.TryGetBuffer(out var cmd))
+        {
             cmd.Clear();
+            World.ReturnCommandBuffer(cmd);
+        }
     }
     #endregion
 
@@ -515,7 +522,6 @@ public sealed partial class CommandBuffer
                         _setters.Discard(value);
                     break;
                 case DuplicateSet.Throw:
-                    didSet = false;
                     throw new InvalidOperationException("Cannot set the same component twice onto a buffered entity");
 
                 /* dotcover disable */
@@ -542,6 +548,10 @@ public sealed partial class CommandBuffer
 
             didSet = true;
         }
+
+        // If there was already a relational binding, remove it now.
+        if (didSet)
+            _bufferedRelationBindings.Destroy<T>(new BufferedEntity(id, this, _nextResolver));
 
         return didSet;
     }
@@ -680,6 +690,9 @@ public sealed partial class CommandBuffer
 
         // Remove it from the "remove" set. In case it was previously removed
         mod.Removes?.Remove(id);
+        
+        // If there is a pending relational binding for this type, remove it.
+        _unbufferedRelationBindings.Destroy<T>(entity);
     }
 
     private void InternalSet<T>(Entity entity, T value, BufferedEntity relation)
