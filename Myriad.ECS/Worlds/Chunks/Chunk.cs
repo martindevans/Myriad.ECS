@@ -219,8 +219,6 @@ internal sealed partial class Chunk
 
     internal void Clear()
     {
-        Debug.Assert(!Archetype.HasPhantomComponents);
-
         // Clear out the components. This prevents chunks holding 
         // onto references to dead managed components, and keeping them in memory.
         foreach (var component in _components)

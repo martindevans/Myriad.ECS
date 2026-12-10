@@ -127,7 +127,7 @@ public sealed partial class CommandBuffer
                 {
                     if (match.Archetype.EntityCount == 0)
                         continue;
-                    
+
                     World.DeleteImmediate(match.Archetype, ref lazy, blockSrc:true, blockDst:true, ref blocker);
                 }
             }

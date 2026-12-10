@@ -152,8 +152,10 @@ public sealed partial class World
         if (blockSrc)
             blocker.Block(archetype);
 
-        // Mark all of the IDs as dead (as long as they haven't become phantoms)
-        if (archetype is { HasPhantomComponents: false, IsPhantom: false })
+        var isBecomingPhantom = archetype is { HasPhantomComponents: true, IsPhantom: false };
+
+        // Mark all of the IDs as dead (as long as they aren't becoming phantoms)
+        if (!isBecomingPhantom)
         {
             _deadEntities.EnsureCapacity(_deadEntities.Count + archetype.EntityCount);
             foreach (var entity in archetype.Entities)

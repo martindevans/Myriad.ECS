@@ -757,6 +757,43 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void DeleteByQueryOfPhantomArchetype()
+    {
+        var world = new WorldBuilder().Build();
+
+        // Create some entities with a phantom component
+        var create = new CommandBuffer(world);
+        for (var i = 0; i < 10; i++)
+            create.Create().Set(new TestPhantom0()).Set(new ComponentInt32(i));
+
+        var entities = new List<Entity>();
+        using (var resolver = create.Playback())
+            for (var i = 0; i < 10; i++)
+                entities.Add(resolver[i]);
+
+        // Delete them individually, so they become phantoms
+        var phantom = new CommandBuffer(world);
+        foreach (var e in entities)
+            phantom.Delete(e);
+        phantom.Playback().Dispose();
+
+        foreach (var e in entities)
+            Assert.IsTrue(e.IsPhantom());
+
+        // Now query-delete the (already) phantom archetype. Note that we must
+        // explicitly include Phantom, otherwise queries auto-exclude it.
+        var query = new QueryBuilder().Include<Phantom>().Build(world);
+        var delete = new CommandBuffer(world);
+        delete.Delete(query);
+        delete.Playback().Dispose();
+
+        // The entities must be really deleted, not left behind as zombies with
+        // version-valid handles which report Exists() == true forever.
+        foreach (var e in entities)
+            Assert.IsFalse(e.Exists());
+    }
+
+    [TestMethod]
     public void CreateThenDeleteByQuery()
     {
         var world = new WorldBuilder().Build();
