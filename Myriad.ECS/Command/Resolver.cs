@@ -24,7 +24,15 @@ public sealed partial class CommandBuffer
         /// <summary>
         /// The <see cref="World"/> this resolver is for.
         /// </summary>
-        public World World => Parent!.World;
+        public World World
+        {
+            get
+            {
+                if (Parent == null)
+                    throw new ObjectDisposedException(nameof(Resolver));
+                return Parent.World;
+            }
+        }
 
         internal void Configure(CommandBuffer buffer)
         {
@@ -54,6 +62,13 @@ public sealed partial class CommandBuffer
         /// Get the nth item in this <see cref="Resolver"/>. Items are an arbitrary order.
         /// </summary>
         /// <param name="index"></param>
-        public Entity this[int index] => Lookup.Values[index].ToEntity(World);
+        public Entity this[int index]
+        {
+            get
+            {
+                var w = World;
+                return Lookup.Values[index].ToEntity(w);
+            }
+        }
     }
 }

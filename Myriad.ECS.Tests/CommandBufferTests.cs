@@ -35,6 +35,35 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void AccessDisposedResolverThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        buffer.Create().Set(new ComponentInt32(1));
+        var resolver = buffer.Playback();
+
+        // Sanity: while the resolver is alive the public surface works
+        Assert.AreEqual(1, resolver.Count);
+        Assert.AreSame(world, resolver.World);
+        Assert.IsTrue(resolver[0].Exists());
+
+        resolver.Dispose();
+
+        // After disposal the public surface must report ObjectDisposedException,
+        // not NullReferenceException/ArgumentOutOfRangeException from the nulled
+        // Parent and cleared Lookup
+        Assert.Throws<ObjectDisposedException>(() =>
+        {
+            var _ = resolver.World;
+        });
+        Assert.Throws<ObjectDisposedException>(() =>
+        {
+            var _ = resolver[0];
+        });
+    }
+
+    [TestMethod]
     public void CreateEntity()
     {
         var world = new WorldBuilder().Build();
