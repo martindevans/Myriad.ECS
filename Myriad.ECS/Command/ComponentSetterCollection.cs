@@ -13,15 +13,17 @@ internal class ComponentSetterCollection
 {
     private readonly Dictionary<ComponentID, IComponentList> _components = [ ];
 
-    public void Clear()
+    public void Clear(bool recycle = true)
     {
-        foreach (var (_, value) in _components)
-            value.Recycle();
+        if (recycle)
+            foreach (var (_, value) in _components)
+                value.Recycle();
         _components.Clear();
     }
 
-    public void ClearAndDispose(ref LazyCommandBuffer buffer)
+    public void ClearAndDispose(ref LazyCommandBuffer buffer, bool recycle)
     {
+        // Dispose components
         foreach (var (cid, components) in _components)
         {
             if (!cid.IsDisposableComponent)
@@ -29,7 +31,8 @@ internal class ComponentSetterCollection
             components.DisposeAll(ref buffer);
         }
 
-        Clear();
+        // Clear this collection
+        Clear(recycle);
     }
 
     public SetterId Add<T>(T value)

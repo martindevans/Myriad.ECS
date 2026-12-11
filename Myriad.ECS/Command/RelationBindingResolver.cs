@@ -56,10 +56,11 @@ public partial class CommandBuffer
                 internalResolver.Value.Apply(resolver, this, ref blocker);
         }
 
-        public void Clear()
+        public void Clear(bool recycle = true)
         {
-            foreach (var internalResolver in _resolvers)
-                internalResolver.Value.Recycle();
+            if (recycle)
+                foreach (var internalResolver in _resolvers)
+                    internalResolver.Value.Recycle();
             _resolvers.Clear();
         }
 

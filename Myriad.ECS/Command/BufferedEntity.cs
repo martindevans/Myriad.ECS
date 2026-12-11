@@ -98,6 +98,8 @@ public sealed partial class CommandBuffer
 
             if (typeof(T) == typeof(SelfReference))
                 throw new InvalidOperationException("Cannot bind `SelfReference` to another Entity");
+            if (relation.World != _buffer.World)
+                throw new ArgumentException("Cannot Set<T> a relation targeting an Entity from another World", nameof(relation));
 
             value.Target = relation;
             _buffer.SetBuffered(_id, value, duplicateMode);

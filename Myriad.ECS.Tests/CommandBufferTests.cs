@@ -1504,12 +1504,11 @@ public class CommandBufferTests
         var world = new WorldBuilder().Build();
         var cmd = new CommandBuffer(world);
 
-        // Create an entity, set a relation to a dead entity
-        var eb = cmd.Create().Set(new Relational1(), default);
-        cmd.Playback();
-        var e = eb.Resolve();
-
-        Assert.IsFalse(e.GetComponentRef<Relational1>().Target.IsAlive());
+        // Create an entity, set a relation to a default entity
+        Assert.Throws<ArgumentException>(() =>
+        {
+            cmd.Create().Set(new Relational1(), default(Entity));
+        });
     }
 
     [TestMethod]
@@ -1936,5 +1935,39 @@ public class CommandBufferTests
         // The component carries the explicit target from the second Set, not the
         // resolved target from the stale binding of the first Set.
         Assert.AreEqual(explicitTarget, a.GetComponentRef<Relational1>().Target);
+    }
+
+    [TestMethod]
+    public void BufferRemainsUsableAfterFailedPlayback()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        // Create an entity carrying a disposable which throws when disposed
+        var eb = buffer.Create().Set(new TestDisposableThrows());
+        using var resolver = buffer.Playback();
+        var entity = eb.Resolve();
+
+        // Overwriting the component disposes the old value mid-playback, which throws.
+        // The exception must propagate...
+        buffer.Set(entity, new TestDisposableThrows());
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            buffer.Playback();
+        });
+
+        // ...but the buffer must not be left in a corrupted state. The failed
+        // playback's pending changes must not be re-applied, and subsequent work
+        // must succeed normally.
+        var ab = buffer.Create().Set(new ComponentInt32(1));
+        var bb = buffer.Create().Set(new ComponentInt32(2));
+        using var resolver2 = buffer.Playback();
+        var a = ab.Resolve();
+        var b = bb.Resolve();
+
+        Assert.IsTrue(a.IsAlive());
+        Assert.IsTrue(b.IsAlive());
+        Assert.AreEqual(1, a.GetComponentRef<ComponentInt32>().Value);
+        Assert.AreEqual(2, b.GetComponentRef<ComponentInt32>().Value);
     }
 }

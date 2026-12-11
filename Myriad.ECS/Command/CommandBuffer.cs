@@ -65,58 +65,77 @@ public sealed partial class CommandBuffer
     /// <returns></returns>
     public Resolver Playback()
     {
-        // Create a new blocker which tracks what archetypes we've blocked on
-        _tmpBlockSet.Clear();
-        var blocker = new Blocker(World, _tmpBlockSet);
-        
-        // Use this resolver for this playback
-        var resolver = _nextResolver;
-
-        // Lazy command buffer accumulates any changes caused by applying this command buffer
-        var lazy = new LazyCommandBuffer(World);
-
-        // Delete entities, this must occur before structural changes because it may trigger new structural changes
-        // by adding a new phantom component.
-        DeleteEntities(ref lazy, ref blocker);
-
-        // Create buffered entities.
-        CreateBufferedEntities(resolver, ref blocker);
-
-        // Structural changes (add/remove components)
-        ApplyStructuralChanges(ref lazy, ref blocker);
-
-        // Dispose all disposable components which were enqueued but were never attached to an Entity
-        _setters.DisposeAllOverwritten(ref lazy);
-
-        // Clear all temporary state
-        _maybeAddingPhantomComponent.Clear();
-        _setters.Clear();
-        _entityModifications.Clear();
-        _tempComponentIdSet.Clear();
-        _archetypeEdges.Clear();
-
-        // Update the version of this buffer, invalidating all buffered entities for further modification
-        unchecked { _version++; }
-
-        // Apply all late-bound relationships (this requires using the resolver, so must be done after the version bump)
-        _bufferedRelationBindings.Apply(resolver, ref blocker);
-        _bufferedRelationBindings.Clear();
-        _unbufferedRelationBindings.Apply(resolver, ref blocker);
-        _unbufferedRelationBindings.Clear();
-
-        // Apply any changes caused by these changes
-        if (lazy.TryGetBuffer(out var lazyBuffer))
+        try
         {
-            lazyBuffer.Playback().Dispose();
-            World.ReturnCommandBuffer(lazyBuffer);
+            // Create a new blocker which tracks what archetypes we've blocked on
+            _tmpBlockSet.Clear();
+            var blocker = new Blocker(World, _tmpBlockSet);
+
+            // Use this resolver for this playback
+            var resolver = _nextResolver;
+
+            // Lazy command buffer accumulates any changes caused by applying this command buffer
+            var lazy = new LazyCommandBuffer(World);
+
+            // Delete entities, this must occur before structural changes because it may trigger new structural changes
+            // by adding a new phantom component.
+            DeleteEntities(ref lazy, ref blocker);
+
+            // Create buffered entities.
+            CreateBufferedEntities(resolver, ref blocker);
+
+            // Structural changes (add/remove components)
+            ApplyStructuralChanges(ref lazy, ref blocker);
+
+            // Dispose all disposable components which were enqueued but were never attached to an Entity
+            _setters.DisposeAllOverwritten(ref lazy);
+
+            // Clear all temporary state
+            _maybeAddingPhantomComponent.Clear();
+            _setters.Clear();
+            _entityModifications.Clear();
+            _tempComponentIdSet.Clear();
+            _archetypeEdges.Clear();
+
+            // Update the version of this buffer, invalidating all buffered entities for further modification
+            unchecked
+            {
+                _version++;
+            }
+
+            // Apply all late-bound relationships (this requires using the resolver, so must be done after the version bump)
+            _bufferedRelationBindings.Apply(resolver, ref blocker);
+            _bufferedRelationBindings.Clear();
+            _unbufferedRelationBindings.Apply(resolver, ref blocker);
+            _unbufferedRelationBindings.Clear();
+
+            // Apply any changes caused by these changes
+            if (lazy.TryGetBuffer(out var lazyBuffer))
+            {
+                lazyBuffer.Playback().Dispose();
+                World.ReturnCommandBuffer(lazyBuffer);
+            }
+
+            // Create a resolver ready to use in the future
+            _nextResolver = Pool<Resolver>.Get();
+            _nextResolver.Configure(this);
+
+            // Return the resolver
+            return resolver;
         }
+        catch
+        {
+            // Clear the buffer, not returning anything to pools. We don't know what state
+            // things are in - some of them may have already been returned to the pool
+            // and it's vital not to return them a second time!
+            //
+            // We also can't dispose anything here. Some values have been written to this ECS
+            // already, so we no longer own them. Disposing here would cause double-dispose later.
+            // Better to leak ownership than risk double disposal.
+            Clear(recycle:false, dispose:false);
 
-        // Create a resolver ready to use in the future
-        _nextResolver = Pool<Resolver>.Get();
-        _nextResolver.Configure(this);
-
-        // Return the resolver
-        return resolver;
+            throw;
+        }
     }
 
     private void DeleteEntities(ref LazyCommandBuffer lazy, ref Blocker blocker)
@@ -425,44 +444,50 @@ public sealed partial class CommandBuffer
     /// </summary>
     public void Clear()
     {
-        // We can't actually make any changes, but we do still need the lazy buffer
-        var lazy = new LazyCommandBuffer(World);
+        Clear(recycle:true, dispose:true);
+    }
 
-        _setters.ClearAndDispose(ref lazy);
-
-        for (var i = 0; i < _bufferedSets.Count; i++)
+    private void Clear(bool recycle, bool dispose)
+    {
+        if (recycle)
         {
-            var item = _bufferedSets[i];
-
-            item.Setters.Clear();
-            Pool.Return(item.Setters);
-
-            if (item.DelayedResolves != null)
+            for (var i = 0; i < _bufferedSets.Count; i++)
             {
-                item.DelayedResolves.Clear();
-                Pool.Return(item.DelayedResolves);
-            }
+                var item = _bufferedSets[i];
 
-            if (item.DelayedResolvesTgts != null)
-            {
-                item.DelayedResolvesTgts.Clear();
-                Pool.Return(item.DelayedResolvesTgts);
+                item.Setters.Clear();
+                Pool.Return(item.Setters);
+
+                if (item.DelayedResolves != null)
+                {
+                    item.DelayedResolves.Clear();
+                    Pool.Return(item.DelayedResolves);
+                }
+
+                if (item.DelayedResolvesTgts != null)
+                {
+                    item.DelayedResolvesTgts.Clear();
+                    Pool.Return(item.DelayedResolvesTgts);
+                }
             }
         }
         _bufferedSets.Clear();
 
-        foreach (var (_, data) in _entityModifications)
+        if (recycle)
         {
-            if (data.Removes != null)
+            foreach (var (_, data) in _entityModifications)
             {
-                data.Removes.Clear();
-                Pool.Return(data.Removes);
-            }
+                if (data.Removes != null)
+                {
+                    data.Removes.Clear();
+                    Pool.Return(data.Removes);
+                }
 
-            if (data.Sets != null)
-            {
-                data.Sets.Clear();
-                Pool.Return(data.Sets);
+                if (data.Sets != null)
+                {
+                    data.Sets.Clear();
+                    Pool.Return(data.Sets);
+                }
             }
         }
         _entityModifications.Clear();
@@ -473,19 +498,43 @@ public sealed partial class CommandBuffer
         _archetypeDeletes.Clear();
         _maybeAddingPhantomComponent.Clear();
         _tempComponentIdSet.Clear();
-        _bufferedRelationBindings.Clear();
-        _unbufferedRelationBindings.Clear();
+        _bufferedRelationBindings.Clear(recycle);
+        _unbufferedRelationBindings.Clear(recycle);
 
         unchecked { _version++; }
         _nextResolver.Dispose();
         _nextResolver = Pool<Resolver>.Get();
         _nextResolver.Configure(this);
 
-        // If a lazy buffer was created, clear it and return to the pool
-        if (lazy.TryGetBuffer(out var cmd))
+        if (dispose)
         {
-            cmd.Clear();
-            World.ReturnCommandBuffer(cmd);
+            try
+            {
+                // We can't actually make any changes, but we do still need the lazy buffer
+                var lazy = new LazyCommandBuffer(World);
+
+                // This can throw (if disposal throws)
+                _setters.ClearAndDispose(ref lazy, recycle);
+
+                // If a lazy buffer was created, clear it and return to the pool
+                if (lazy.TryGetBuffer(out var cmd))
+                {
+                    cmd.Clear();
+                    if (recycle)
+                        World.ReturnCommandBuffer(cmd);
+                }
+            }
+            catch
+            {
+                _setters.Clear(recycle: false);
+                throw;
+            }
+        }
+        else
+        {
+            // If not disposing just clear without running disposers. This might leak, but that's
+            // what the caller opted into
+            _setters.Clear(recycle);
         }
     }
     #endregion
@@ -788,8 +837,20 @@ public sealed partial class CommandBuffer
     {
         _deletes.EnsureCapacity(_deletes.Count + entities.Count);
 
-        foreach (var entity in entities)
-            Delete(entity);
+        var count = _deletes.Count;
+        try
+        {
+            foreach (var entity in entities)
+                Delete(entity);
+        }
+        catch
+        {
+            // Remove whatever items we just added, rolling list back to previous state
+            if (_deletes.Count > count)
+                _deletes.RemoveRange(count, _deletes.Count - count);
+
+            throw;
+        }
     }
 
     /// <summary>

@@ -155,3 +155,13 @@ public record struct TestDisposableLazy
         lazy.CommandBuffer.Delete(Target);
     }
 }
+
+/// <summary>
+/// A disposable component which always throws when disposed, used to force
+/// exceptions during <see cref="CommandBuffer.Playback"/>
+/// </summary>
+public readonly record struct TestDisposableThrows
+    : IDisposableComponent
+{
+    public void Dispose(ref LazyCommandBuffer lazy) => throw new InvalidOperationException("TestDisposableThrows should not be disposed");
+}
