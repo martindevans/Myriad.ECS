@@ -1,12 +1,12 @@
-﻿using System.Buffers;
-using System.Diagnostics;
-using Myriad.ECS.Allocations;
+﻿using Myriad.ECS.Allocations;
 using Myriad.ECS.Collections;
 using Myriad.ECS.Components;
 using Myriad.ECS.IDs;
 using Myriad.ECS.Queries;
 using Myriad.ECS.Worlds;
 using Myriad.ECS.Worlds.Archetypes;
+using System.Buffers;
+using System.Diagnostics;
 
 namespace Myriad.ECS.Command;
 
@@ -320,8 +320,23 @@ public sealed partial class CommandBuffer
 
                 // Run all setters
                 if (mod.Sets != null)
+                {
                     foreach (var set in mod.Sets.Values)
+                    {
+                        // If we're setting (and overwriting) a disposable component then we need to dispose the old value
+                        if (set.ID.IsDisposableComponent)
+                        {
+                            // Check if the source archetype had this component, which means we're overwriting it
+                            if (currentArchetype.HasDisposableComponents && currentArchetype.HasComponent(set.ID))
+                            {
+                                // Dispose the old value
+                                Disposer.Get(set.ID).Dispose(dest.Chunk, dest.RowIndex, ref lazy);
+                            }
+                        }
+
                         _setters.Write(set, in dest);
+                    }
+                }
             }
 
             // Recycle setters
