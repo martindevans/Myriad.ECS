@@ -278,6 +278,63 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void ResolveAfterResolverRecycledThroughPoolThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        // Create an entity and play it back, then dispose the resulting resolver
+        var a = buffer.Create().Set(new ComponentInt32(1));
+        var resolver1 = buffer.Playback();
+
+        // Sanity: while the resolver is alive, `a` resolves to the correct entity
+        var entityA = a.Resolve();
+        Assert.IsTrue(entityA.Exists());
+        Assert.AreEqual(1, entityA.GetComponentRef<ComponentInt32>().Value);
+
+        resolver1.Dispose();
+
+        // Play the buffer again, create another entity, and play back again. The new
+        // entity reuses the same buffered slot as `a`, and the resolver from the first
+        // playback is reused somewhere along the way.
+        var resolver2 = buffer.Playback();
+        var b = buffer.Create().Set(new ComponentInt32(2));
+        var resolver3 = buffer.Playback();
+
+        var entityB = resolver3[0];
+        Assert.IsTrue(entityB.Exists());
+        Assert.AreNotEqual(entityA, entityB);
+
+        // Dispose the resolver once more. Resolving `a` must now throw rather than
+        // silently handing back the unrelated entity created in the meantime.
+        resolver3.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => a.Resolve());
+    }
+
+    [TestMethod]
+    public void ResolveAfterBufferClearAndRecycleThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        // Create an entity, then clear the buffer, discarding the pending creation
+        var a = buffer.Create().Set(new ComponentInt32(1));
+        buffer.Clear();
+
+        // Create another entity - it takes the same buffered slot as `a` - and play back.
+        // The recycled resolver is then disposed.
+        var b = buffer.Create().Set(new ComponentInt32(2));
+        var resolver = buffer.Playback();
+        Assert.IsTrue(resolver[0].Exists());
+
+        resolver.Dispose();
+
+        // Resolving `a` must throw rather than hand back the entity created after the
+        // clear.
+        Assert.Throws<ObjectDisposedException>(() => a.Resolve());
+    }
+
+    [TestMethod]
     public void ModifyBufferedEntityAfterPlaybackThrows()
     {
         var world = new WorldBuilder().Build();
