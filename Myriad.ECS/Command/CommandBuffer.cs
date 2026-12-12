@@ -60,8 +60,11 @@ public sealed partial class CommandBuffer
 
     #region playback
     /// <summary>
-    /// Apply all of the operations in this buffer to the <see cref="World"/>
+    /// Apply all of the operations in this buffer to the <see cref="World"/>.
     /// </summary>
+    /// <remarks>If an exception is thrown during playing the world is in an unknown state
+    /// with some of the changes applied and some not. The CommandBuffer is cleared and is
+    /// safe to re-use.</remarks>
     /// <returns></returns>
     public Resolver Playback()
     {
@@ -132,9 +135,14 @@ public sealed partial class CommandBuffer
             // We also can't dispose anything here. Some values have been written to this ECS
             // already, so we no longer own them. Disposing here would cause double-dispose later.
             // Better to leak ownership than risk double disposal.
-            Clear(recycle:false, dispose:false);
+            Clear(recycle: false, dispose: false);
 
             throw;
+        }
+        finally
+        {
+            // Clean up
+            _tmpBlockSet.Clear();
         }
     }
 
@@ -715,7 +723,11 @@ public sealed partial class CommandBuffer
         if (typeof(T) == typeof(Phantom))
             throw new InvalidOperationException("Cannot manually attach `Phantom` component to an entity");
 
-        InternalSet(entity, value);
+        // Redirect to bind to self
+        if (typeof(T) == typeof(SelfReference))
+            Set(entity, new SelfReference(), entity);
+        else
+            InternalSet(entity, value);
     }
 
     /// <summary>
@@ -730,6 +742,8 @@ public sealed partial class CommandBuffer
     {
         if (entity.World != World)
             throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
+        if (typeof(T) == typeof(SelfReference))
+            throw new InvalidOperationException("Cannot bind `SelfReference` to another Entity");
 
         InternalSet(entity, value, relation);
     }
@@ -748,6 +762,8 @@ public sealed partial class CommandBuffer
             throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
         if (relation.World != World)
             throw new ArgumentException("Cannot Set<T> a relation targeting an Entity from another World", nameof(relation));
+        if (typeof(T) == typeof(SelfReference) && entity != relation)
+            throw new InvalidOperationException("Cannot bind `SelfReference` to another Entity");
 
         value.Target = relation;
         InternalSet(entity, value);
@@ -822,8 +838,9 @@ public sealed partial class CommandBuffer
     }
 
     /// <summary>
-    /// Delete an entity
+    /// Delete an entity.
     /// </summary>
+    /// <remarks>These entity IDs <b>must</b> be from this world, this is not checked.</remarks>
     /// <param name="entity"></param>
     public void Delete(EntityId entity)
     {
@@ -868,6 +885,7 @@ public sealed partial class CommandBuffer
     /// <summary>
     /// Bulk delete entities
     /// </summary>
+    /// <remarks>These entity IDs <b>must</b> be from this world, this is not checked.</remarks>
     /// <param name="entities"></param>
     public void Delete(List<EntityId> entities)
     {

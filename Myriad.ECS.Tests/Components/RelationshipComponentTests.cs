@@ -197,6 +197,58 @@ public class RelationshipComponentTests
     }
 
     [TestMethod]
+    public void SetSelfReferenceToOtherEntityOnCommandBufferThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        var eb1 = buffer.Create();
+        var eb2 = buffer.Create();
+        using var _ = buffer.Playback();
+        var e1 = eb1.Resolve();
+        var e2 = eb2.Resolve();
+
+        // Mirrors BufferedEntity behavior (BindSelfReferenceToOther): must throw
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            buffer.Set(e1, new SelfReference(), e2);
+        });
+    }
+
+    [TestMethod]
+    public void SetSelfReferenceOnExistingEntityBindsToSelf()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        var eb = buffer.Create();
+        using var _ = buffer.Playback();
+        var e = eb.Resolve();
+
+        buffer.Set(e, new SelfReference());
+        buffer.Playback().Dispose();
+
+        // Parity with BufferedEntity.Set(new SelfReference()) -> BindSelfReference
+        Assert.AreEqual(e, e.GetComponentRef<SelfReference>().Target);
+    }
+
+    [TestMethod]
+    public void SetSelfReferenceToBufferedEntityOnCommandBufferThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        var eb = buffer.Create();
+        using var _ = buffer.Playback();
+        var e = eb.Resolve();
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            buffer.Set(e, new SelfReference(), buffer.Create());
+        });
+    }
+
+    [TestMethod]
     public void TypedReferenceWithComponent()
     {
         var world = new WorldBuilder().Build();

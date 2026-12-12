@@ -1,4 +1,5 @@
-﻿using Myriad.ECS.Allocations;
+﻿using System.Diagnostics;
+using Myriad.ECS.Allocations;
 using Myriad.ECS.Components;
 using Myriad.ECS.IDs;
 using Myriad.ECS.Worlds;
@@ -148,10 +149,14 @@ public partial class CommandBuffer
                 if (isDummy)
                     continue;
 
-                // Block on the archetype for the destination entity. We're not doing this through the
-                // `blocker` because it allows us to do a more fine-grained block on just this component.
+                // Block on the destination.
+                // We're skipping the blocker and blocking on the specific component instead of the entire
+                // archetype because this allows us to do more fine grained blocking.
                 if (!blocker.HasBlocked(setOnEntityInfo.Chunk.Archetype))
                     setOnEntityInfo.Chunk.Archetype.Block(cidSpan);
+
+                // There should not be any paths to get here where the entity does not already have the component
+                Debug.Assert(setOnEntityInfo.Chunk.Archetype.HasComponent(cid));
 
                 // Set the relation entity into the dest entity
                 setOnEntityInfo.GetMutable<TComponent>().Target = tgt;

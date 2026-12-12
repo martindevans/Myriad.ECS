@@ -1682,6 +1682,97 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void RelationBindingWithComponentRemovedBetweenEnqueueAndPlayback()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        // Create entity `a` and give it a Relational1 component
+        var ab = cmd.Create();
+        var resolver = cmd.Playback();
+        var a = ab.Resolve();
+        resolver.Dispose();
+
+        var setup = new CommandBuffer(world);
+        setup.Set(a, new Relational1());
+        setup.Playback();
+
+        // Enqueue a relation binding on `a` in `cmd`
+        var tb = cmd.Create();
+        cmd.Set(a, new Relational1(), tb);
+
+        // Between enqueue and playback, another buffer removes the component
+        // from `a`. All structural changes go through command buffers, so this
+        // is the only way to mutate the world "outside" of `cmd`.
+        var other = new CommandBuffer(world);
+        other.Remove<Relational1>(a);
+        other.Playback();
+
+        // `a` no longer has Relational1, but `cmd`'s pending Set re-adds it
+        // during structural changes, which run before relation bindings are
+        // applied. Playback must not throw.
+        using var r = cmd.Playback();
+        var target = r[0];
+
+        Assert.IsTrue(a.HasComponent<Relational1>());
+        Assert.AreEqual(target, a.GetComponentRef<Relational1>().Target);
+    }
+
+    [TestMethod]
+    public void SetWithComponentRemovedBetweenEnqueueAndPlayback()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+
+        // Create entity `a` with a ComponentInt32
+        var ab = cmd.Create().Set(new ComponentInt32(5));
+        var resolver = cmd.Playback();
+        var a = ab.Resolve();
+        resolver.Dispose();
+
+        // Enqueue a Set on `cmd`
+        cmd.Set(a, new ComponentInt32(10));
+
+        // Between enqueue and playback, another buffer removes the component
+        var other = new CommandBuffer(world);
+        other.Remove<ComponentInt32>(a);
+        other.Playback();
+
+        // Playback must not throw; the pending Set re-adds the component
+        // with the buffered value.
+        cmd.Playback();
+
+        Assert.IsTrue(a.HasComponent<ComponentInt32>());
+        Assert.AreEqual(10, a.GetComponentRef<ComponentInt32>().Value);
+    }
+
+    [TestMethod]
+    public void DelayedResolveNullCollectionThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+        var eb = cmd.Create();
+
+        Assert.Throws<ArgumentNullException>(() =>
+        {
+            eb.DelayedResolve((ICollection<Entity>)null!);
+        });
+    }
+
+    [TestMethod]
+    public void DelayedResolveNullTargetThrows()
+    {
+        var world = new WorldBuilder().Build();
+        var cmd = new CommandBuffer(world);
+        var eb = cmd.Create();
+
+        Assert.Throws<ArgumentNullException>(() =>
+        {
+            eb.DelayedResolve((CommandBuffer.IDelayedResolveTarget)null!);
+        });
+    }
+
+    [TestMethod]
     public void DelayedResolveBufferedEntity()
     {
         var world = new WorldBuilder().Build();
