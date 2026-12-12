@@ -2147,4 +2147,33 @@ public class CommandBufferTests
         Assert.AreEqual(1, a.GetComponentRef<ComponentInt32>().Value);
         Assert.AreEqual(2, b.GetComponentRef<ComponentInt32>().Value);
     }
+
+    [TestMethod]
+    public void CannotModifyBufferDuringPlaybackViaBufferedEntity()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        // Bind a delayed resolve which attempts to modify the buffer *during* playback.
+        // The version has not been bumped yet at this point (it happens after buffered
+        // entities are created), so `CheckIsMutable` passes and the modification reaches
+        // `SetBuffered` - which must reject it rather than mutating the buffer mid-playback.
+        var eb = buffer.Create();
+        eb.DelayedResolve(new ReentrantSetTarget(eb));
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            buffer.Playback();
+        });
+    }
+
+    private sealed class ReentrantSetTarget(CommandBuffer.BufferedEntity eb)
+        : CommandBuffer.IDelayedResolveTarget
+    {
+        public void Add(Entity entity)
+        {
+            // This must throw - the buffer is being played back
+            eb.Set(new Component0());
+        }
+    }
 }

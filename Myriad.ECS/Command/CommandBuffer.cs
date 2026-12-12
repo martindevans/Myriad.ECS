@@ -43,6 +43,8 @@ public sealed partial class CommandBuffer
     
     private Resolver _nextResolver;
 
+    private bool _playing;
+
     /// <summary>
     /// Create a new <see cref="CommandBuffer"/> for the given <see cref="World"/>
     /// </summary>
@@ -59,6 +61,12 @@ public sealed partial class CommandBuffer
     }
 
     #region playback
+    private void CheckNotPlaying()
+    {
+        if (_playing)
+            throw new InvalidOperationException("Cannot modify a CommandBuffer while it is being played back");
+    }
+
     /// <summary>
     /// Apply all of the operations in this buffer to the <see cref="World"/>.
     /// </summary>
@@ -68,11 +76,14 @@ public sealed partial class CommandBuffer
     /// <returns></returns>
     public Resolver Playback()
     {
+        CheckNotPlaying();
+
+        _playing = true;
         try
         {
             // Create a new blocker which tracks what archetypes we've blocked on
             _tmpBlockSet.Clear();
-            var blocker = new Blocker(World, _tmpBlockSet);
+            var blocker = new Blocker(_tmpBlockSet);
 
             // Use this resolver for this playback
             var resolver = _nextResolver;
@@ -143,6 +154,9 @@ public sealed partial class CommandBuffer
         {
             // Clean up
             _tmpBlockSet.Clear();
+
+            // Finished playback
+            _playing = false;
         }
     }
 
@@ -464,6 +478,8 @@ public sealed partial class CommandBuffer
     /// </summary>
     public void Clear()
     {
+        CheckNotPlaying();
+
         Clear(recycle:true, dispose:true);
     }
 
@@ -565,6 +581,8 @@ public sealed partial class CommandBuffer
     /// <returns></returns>
     public BufferedEntity Create()
     {
+        CheckNotPlaying();
+
         // Get a set to hold all of the component setters
         var set = Pool<Dictionary<ComponentID, ComponentSetterCollection.SetterId>>.Get();
         set.Clear();
@@ -580,6 +598,8 @@ public sealed partial class CommandBuffer
     private bool SetBuffered<T>(uint id, T value, DuplicateSet duplicateMode)
         where T : IComponent
     {
+        CheckNotPlaying();
+
         Debug.Assert(id < _bufferedSets.Count, "Unknown entity ID in SetBuffered");
 
         if (typeof(T) == typeof(Phantom))
@@ -643,6 +663,8 @@ public sealed partial class CommandBuffer
     private void SetBuffered<T>(uint id, T value, BufferedEntity relation, DuplicateSet duplicateMode)
         where T : IEntityRelationSetter
     {
+        CheckNotPlaying();
+
         if (relation._buffer != this)
             throw new ArgumentException("Target of relation must be BufferedEntity from the same CommandBuffer", nameof(relation));
         relation.CheckIsMutable();
@@ -653,6 +675,8 @@ public sealed partial class CommandBuffer
 
     private void BindDelayedResolve(uint id, ICollection<Entity> output)
     {
+        CheckNotPlaying();
+
         Debug.Assert(id < _bufferedSets.Count, "Unknown entity ID in BindDelayedResolve");
 
         var bufferedData = _bufferedSets[(int)id];
@@ -681,6 +705,8 @@ public sealed partial class CommandBuffer
 
     private void BindDelayedResolve(uint id, IDelayedResolveTarget output)
     {
+        CheckNotPlaying();
+
         Debug.Assert(id < _bufferedSets.Count, "Unknown entity ID in BindDelayedResolve");
 
         var bufferedData = _bufferedSets[(int)id];
@@ -718,6 +744,8 @@ public sealed partial class CommandBuffer
     public void Set<T>(Entity entity, T value)
         where T : IComponent
     {
+        CheckNotPlaying();
+
         if (entity.World != World)
             throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
         if (typeof(T) == typeof(Phantom))
@@ -740,6 +768,8 @@ public sealed partial class CommandBuffer
     public void Set<T>(Entity entity, T value, BufferedEntity relation)
         where T : IEntityRelationSetter
     {
+        CheckNotPlaying();
+
         if (entity.World != World)
             throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
         if (typeof(T) == typeof(SelfReference))
@@ -758,6 +788,8 @@ public sealed partial class CommandBuffer
     public void Set<T>(Entity entity, T value, Entity relation)
         where T : IEntityRelationSetter
     {
+        CheckNotPlaying();
+
         if (entity.World != World)
             throw new ArgumentException("Cannot Set<T> an Entity from another World", nameof(entity));
         if (relation.World != World)
@@ -817,6 +849,8 @@ public sealed partial class CommandBuffer
     public void Remove<T>(Entity entity)
         where T : IComponent
     {
+        CheckNotPlaying();
+
         if (entity.World != World)
             throw new ArgumentException("Cannot Remove<T> an Entity from another World", nameof(entity));
         if (typeof(T) == typeof(Phantom))
@@ -844,6 +878,8 @@ public sealed partial class CommandBuffer
     /// <param name="entity"></param>
     public void Delete(EntityId entity)
     {
+        CheckNotPlaying();
+
         _deletes.Add(entity);
     }
 
@@ -853,6 +889,8 @@ public sealed partial class CommandBuffer
     /// <param name="entity"></param>
     public void Delete(Entity entity)
     {
+        CheckNotPlaying();
+
         if (entity.World != World)
             throw new ArgumentException("Cannot delete an Entity from another World", nameof(entity));
         _deletes.Add(entity);
@@ -864,22 +902,15 @@ public sealed partial class CommandBuffer
     /// <param name="entities"></param>
     public void Delete(List<Entity> entities)
     {
+        CheckNotPlaying();
+
+        foreach (var entity in entities)
+            if (entity.World != World)
+                throw new ArgumentException("Cannot delete an Entity from another World", nameof(entity));
+
         _deletes.EnsureCapacity(_deletes.Count + entities.Count);
-
-        var count = _deletes.Count;
-        try
-        {
-            foreach (var entity in entities)
-                Delete(entity);
-        }
-        catch
-        {
-            // Remove whatever items we just added, rolling list back to previous state
-            if (_deletes.Count > count)
-                _deletes.RemoveRange(count, _deletes.Count - count);
-
-            throw;
-        }
+        foreach (var entity in entities)
+            _deletes.Add(entity);
     }
 
     /// <summary>
@@ -889,8 +920,9 @@ public sealed partial class CommandBuffer
     /// <param name="entities"></param>
     public void Delete(List<EntityId> entities)
     {
-        _deletes.EnsureCapacity(_deletes.Count + entities.Count);
+        CheckNotPlaying();
 
+        _deletes.EnsureCapacity(_deletes.Count + entities.Count);
         foreach (var entity in entities)
             Delete(entity);
     }
@@ -901,6 +933,8 @@ public sealed partial class CommandBuffer
     /// <param name="entities"></param>
     public void Delete(QueryDescription entities)
     {
+        CheckNotPlaying();
+
         if (entities.World != World)
             throw new ArgumentException("Cannot use QueryDescription from one World with CommandBuffer for another World");
 

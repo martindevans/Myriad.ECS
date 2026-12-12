@@ -1,5 +1,4 @@
 ﻿using Myriad.ECS.Collections;
-using Myriad.ECS.Worlds;
 using Myriad.ECS.Worlds.Archetypes;
 
 namespace Myriad.ECS.Command;
@@ -8,39 +7,25 @@ namespace Myriad.ECS.Command;
 /// Utility for blocking on archetypes. Stores which archetypes have already been blocked on
 /// and skips blocking a second time.
 /// </summary>
-internal struct Blocker
+internal readonly struct Blocker
 {
-    private readonly World _world;
     private readonly OrderedListSet<long> _set;
-    private bool _blockedAll;
 
-    public Blocker(World world, OrderedListSet<long> set)
+    public Blocker(OrderedListSet<long> set)
     {
-        _world = world;
         _set = set;
-        _blockedAll = false;
-        
-        _set.Clear();
-    }
 
-    public void Block()
-    {
-        if (!_blockedAll)
-            _world.Block();
-        _blockedAll = true;
+        _set.Clear();
     }
 
     public void Block(Archetype archetype)
     {
-        if (_blockedAll)
-            return;
-
         if (_set.Add(archetype.ArchetypeId))
             archetype.Block();
     }
 
     public bool HasBlocked(Archetype archetype)
     {
-        return _blockedAll || _set.Contains(archetype.ArchetypeId);
+        return _set.Contains(archetype.ArchetypeId);
     }
 }

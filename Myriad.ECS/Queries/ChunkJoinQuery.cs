@@ -76,7 +76,7 @@ namespace Myriad.ECS.Worlds
             // Block on all archetypes involved so we don't have to later
             using var rentalSet = Pool<OrderedListSet<long>>.Rent();
             rentalSet.Value.Clear();
-            var blocker = new Blocker(left.World, rentalSet.Value);
+            var blocker = new Blocker(rentalSet.Value);
             foreach (var item in leftArchetypes)
                 blocker.Block(item.Archetype);
             foreach (var item in rightArchetypes)

@@ -121,6 +121,22 @@ public class CommandBufferCrossWorldTests
     }
 
     [TestMethod]
+    public void SetBufferedRelationWithEntityFromAnotherWorldThrows()
+    {
+        var worldA = new WorldBuilder().Build();
+        var worldB = new WorldBuilder().Build();
+
+        var eB = CreateEntity(worldB);
+
+        var cmd = new CommandBuffer(worldA);
+        var bufferedTarget = cmd.Create();
+
+        // The entity being modified comes from world B, while the relation target
+        // is a BufferedEntity created in world A's buffer
+        Assert.Throws<ArgumentException>(() => cmd.Set(eB, new Relational1(), bufferedTarget));
+    }
+
+    [TestMethod]
     public void BufferedEntitySetRelationWithRelationFromAnotherWorldThrows()
     {
         var worldA = new WorldBuilder().Build();
