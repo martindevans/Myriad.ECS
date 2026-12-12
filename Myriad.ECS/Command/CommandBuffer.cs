@@ -188,7 +188,7 @@ public sealed partial class CommandBuffer
 
                 // Either mark it as a phantom, or really delete it
                 var archetype = info.Chunk.Archetype;
-                if (archetype is { IsPhantom: false, HasPhantomComponents: true } || IsAddingPhantomComponent(delete))
+                if (archetype is { IsPhantom: false, HasPhantomComponents: true } || IsAddingPhantomComponent(delete, archetype))
                 {
                     // It has phantom components and isn't yet a phantom. Add a Phantom component.
                     InternalSet(delete, new Phantom());
@@ -223,12 +223,24 @@ public sealed partial class CommandBuffer
         }
 
         // Check if this entity should not be deleted, because a phantom component is being added
-        bool IsAddingPhantomComponent(EntityId entity)
+        bool IsAddingPhantomComponent(EntityId entity, Archetype archetype)
         {
-            if (_maybeAddingPhantomComponent.Contains(entity) && _entityModifications.TryGetValue(entity, out var mod) && mod.Sets != null)
-                foreach (var key in mod.Sets.Keys)
-                    if (key.IsPhantomComponent)
-                        return true;
+            // Is it already a phantom?
+            if (archetype.IsPhantom)
+                return false;
+
+            // Is it possible that we might be adding a phantom component?
+            if (!_maybeAddingPhantomComponent.Contains(entity))
+                return false;
+
+            // Are there any pending entity modifications?
+            if (!_entityModifications.TryGetValue(entity, out var mod) || mod.Sets == null)
+                return false;
+
+            // Do any of the mods add a phantom component
+            foreach (var key in mod.Sets.Keys)
+                if (key.IsPhantomComponent)
+                    return true;
 
             return false;
         }

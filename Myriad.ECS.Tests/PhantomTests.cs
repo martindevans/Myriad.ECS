@@ -226,6 +226,76 @@ public class PhantomTests
     }
 
     [TestMethod]
+    public void DeleteExistingPhantomAndAddPhantomComponent()
+    {
+        var w = new WorldBuilder().Build();
+
+        // Create an entity with a phantom component
+        var cmd = new CommandBuffer(w);
+        var eb = cmd.Create().Set(new TestPhantom0()).Set(new ComponentInt32(42));
+        var resolver = cmd.Playback();
+        var e = eb.Resolve();
+        resolver.Dispose();
+
+        // Delete it, so it becomes a phantom
+        cmd.Delete(e);
+        cmd.Playback().Dispose();
+
+        Assert.IsTrue(e.IsPhantom());
+
+        // Now delete it again, while also adding *another* phantom component in the
+        // same buffer. The entity is already a phantom, so deleting it must really
+        // destroy it - adding another phantom component must not prevent that. This
+        // matches the documented `Phantom` semantics ("If an entity with a `Phantom`
+        // entity is destroyed, it will actually be destroyed") and the playback
+        // ordering, where deletes are processed before structural changes: at the
+        // point of deletion the pending phantom component has not been attached yet,
+        // so the entity is just a phantom and must be destroyed. The pending set is
+        // then discarded, exactly as it would be for any other dead entity.
+        cmd.Set(e, new TestPhantom1());
+        cmd.Delete(e);
+        cmd.Playback().Dispose();
+
+        // The entity must be really destroyed, not left behind as a zombie phantom
+        Assert.IsFalse(e.Exists());
+        Assert.IsFalse(e.IsPhantom());
+        Assert.IsFalse(e.IsAlive());
+    }
+
+    [TestMethod]
+    public void DeleteEntityAfterRemovingPendingPhantomComponent()
+    {
+        var w = new WorldBuilder().Build();
+
+        // Create an entity whose current archetype has no phantom components
+        var cmd = new CommandBuffer(w);
+        var eb = cmd.Create().Set(new ComponentInt32(42));
+        var resolver = cmd.Playback();
+        var e = eb.Resolve();
+        resolver.Dispose();
+
+        Assert.IsFalse(e.IsPhantom());
+
+        // In the same buffer: add a phantom component, then cancel it by removing
+        // it again, then delete the entity. At playback time the entity *is* in the
+        // "maybe adding a phantom component" set, but its pending sets contain no
+        // phantom component any more (it was removed), so `IsAddingPhantomComponent`
+        // must fall through its foreach and hit the final `return false`. The delete
+        // must therefore really destroy the entity rather than turn it into a phantom.
+        cmd.Set(e, new ComponentFloat(1f));  // a pending, non-phantom component
+        cmd.Set(e, new TestPhantom0());      // a pending phantom component
+        cmd.Remove<TestPhantom0>(e);         // cancel the pending phantom component
+        cmd.Delete(e);
+        cmd.Playback().Dispose();
+
+        // The entity must be really deleted - the cancelled phantom component must
+        // not have protected it.
+        Assert.IsFalse(e.Exists());
+        Assert.IsFalse(e.IsPhantom());
+        Assert.IsFalse(e.IsAlive());
+    }
+
+    [TestMethod]
     public void SimultaneousRemoveAndDelete()
     {
         var w = new WorldBuilder().Build();
