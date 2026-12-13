@@ -282,6 +282,72 @@ public class DisposableComponentTests
     }
 
     [TestMethod]
+    public void DeleteThenSet_RealDelete()
+    {
+        var w = new WorldBuilder().Build();
+
+        // boxed int will be incremented when dispose happens
+        var box = new BoxedInt();
+
+        var cmd = new CommandBuffer(w);
+
+        // Create an entity with no phantom components
+        var eb = cmd.Create().Set(new ComponentInt32(7));
+        var resolver1 = cmd.Playback();
+        var entity = eb.Resolve();
+        resolver1.Dispose();
+
+        // Delete the entity, then enqueue a set for the same entity. The delete
+        // must really delete (no phantom components), so the pending set is
+        // silently discarded and its value disposed exactly once.
+        cmd.Delete(entity);
+        cmd.Set(entity, new TestDisposable(box));
+
+        // Nothing has been disposed yet
+        Assert.AreEqual(0, box.Value);
+
+        // Execute the buffer
+        cmd.Playback().Dispose();
+
+        // The entity must be dead and the never-applied value disposed exactly once
+        Assert.IsFalse(entity.Exists());
+        Assert.AreEqual(1, box.Value);
+    }
+
+    [TestMethod]
+    public void DeleteThenSet_BecomesPhantom()
+    {
+        var w = new WorldBuilder().Build();
+
+        // boxed int will be incremented when dispose happens
+        var box = new BoxedInt();
+
+        var cmd = new CommandBuffer(w);
+
+        // Create an entity with a phantom component (not yet a phantom itself)
+        var eb = cmd.Create().Set(new TestPhantom0());
+        var resolver1 = cmd.Playback();
+        var entity = eb.Resolve();
+        resolver1.Dispose();
+
+        // Delete the entity, then enqueue a set for the same entity. The entity
+        // has phantom components, so the delete turns it into a phantom and the
+        // pending set is attached to the surviving phantom entity, not disposed.
+        cmd.Delete(entity);
+        cmd.Set(entity, new TestDisposable(box));
+
+        // Execute the buffer
+        cmd.Playback().Dispose();
+
+        // The entity must survive as a phantom, carrying the new component
+        Assert.IsTrue(entity.IsPhantom());
+        Assert.IsTrue(entity.HasComponent<TestDisposable>());
+
+        // The value must not be disposed while the entity is a phantom
+        Assert.AreEqual(0, box.Value);
+    }
+
+    [TestMethod]
     public void NoDoubleDisposeWhenSetRemoveAllPhantomComponentsAndDelete()
     {
         var w = new WorldBuilder().Build();

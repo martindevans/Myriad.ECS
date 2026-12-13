@@ -406,8 +406,6 @@ public sealed partial class CommandBuffer
         if (_bufferedSets.Count == 0)
             return;
 
-        _tempComponentIdSet.Clear();
-
         // Keep a map from archetype key -> archetype. This means we only need to calculate it once
         // per archetype key.
         var archetypeLookup = ArrayPool<Archetype>.Shared.Rent(_archetypeEdges.Count + 1);
@@ -443,7 +441,6 @@ public sealed partial class CommandBuffer
             }
 
             _bufferedSets.Clear();
-            _tempComponentIdSet.Clear();
         }
         finally
         {
