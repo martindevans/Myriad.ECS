@@ -26,9 +26,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -71,9 +71,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -118,9 +118,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -172,9 +172,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -222,9 +222,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -279,9 +279,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -332,9 +332,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -392,9 +392,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -448,9 +448,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -511,9 +511,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -570,9 +570,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -636,9 +636,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -698,9 +698,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -767,9 +767,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -832,9 +832,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -904,9 +904,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -972,9 +972,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1047,9 +1047,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1118,9 +1118,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1196,9 +1196,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1270,9 +1270,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1351,9 +1351,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1428,9 +1428,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1512,9 +1512,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1592,9 +1592,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1679,9 +1679,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1762,9 +1762,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1852,9 +1852,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1938,9 +1938,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2031,9 +2031,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2120,9 +2120,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2216,9 +2216,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2308,9 +2308,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 

@@ -35,9 +35,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -84,9 +84,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e.ID);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -137,9 +137,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e.ID, <#= TupleComponents(0, i) #>));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 

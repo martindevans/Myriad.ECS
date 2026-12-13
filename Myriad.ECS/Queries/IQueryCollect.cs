@@ -22,9 +22,9 @@ namespace Myriad.ECS.Worlds
 			public void Add(Entity e);
 
 			/// <summary>
-			/// Ensure the collection has capacity to add a certain number of items
+			/// Inform the collection that a certain amount of items are about to be added. Allowing space to be reserved ahead of time.
 			/// </summary>
-			public void EnsureCapacity(int capacity);
+			public void AddCapacity(int capacity);
 		}
 		
 		private readonly struct CollectorAdapter<TQ>
@@ -40,7 +40,7 @@ namespace Myriad.ECS.Worlds
 
             public void Execute(ChunkHandle chunk, ReadOnlySpan<Entity> e)
             {
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i]);
@@ -62,9 +62,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -99,7 +99,7 @@ namespace Myriad.ECS.Worlds
 		{
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Run a chunk query, adding items
 			return ExecuteChunk(new CollectorAdapter<TQ>(q), query);
@@ -123,7 +123,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -148,7 +148,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i]);
@@ -172,9 +172,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -219,9 +219,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -300,7 +300,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -331,7 +331,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -357,7 +357,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i]);
@@ -382,9 +382,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -432,9 +432,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -519,7 +519,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -551,7 +551,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -578,7 +578,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i]);
@@ -604,9 +604,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -657,9 +657,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -750,7 +750,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -783,7 +783,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -811,7 +811,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i]);
@@ -838,9 +838,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -894,9 +894,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -993,7 +993,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -1027,7 +1027,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -1056,7 +1056,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i]);
@@ -1084,9 +1084,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1143,9 +1143,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1248,7 +1248,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -1283,7 +1283,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -1313,7 +1313,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i]);
@@ -1342,9 +1342,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1404,9 +1404,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1515,7 +1515,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -1551,7 +1551,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -1582,7 +1582,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i]);
@@ -1612,9 +1612,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1677,9 +1677,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1794,7 +1794,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -1831,7 +1831,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -1863,7 +1863,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i]);
@@ -1894,9 +1894,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -1962,9 +1962,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2085,7 +2085,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -2123,7 +2123,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -2156,7 +2156,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i]);
@@ -2188,9 +2188,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2259,9 +2259,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2388,7 +2388,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -2427,7 +2427,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -2461,7 +2461,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i], ref t9[i]);
@@ -2494,9 +2494,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2568,9 +2568,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2703,7 +2703,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -2743,7 +2743,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -2778,7 +2778,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i], ref t9[i], ref t10[i]);
@@ -2812,9 +2812,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -2889,9 +2889,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -3030,7 +3030,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -3071,7 +3071,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -3107,7 +3107,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i], ref t9[i], ref t10[i], ref t11[i]);
@@ -3142,9 +3142,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -3222,9 +3222,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -3369,7 +3369,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -3411,7 +3411,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -3448,7 +3448,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i], ref t9[i], ref t10[i], ref t11[i], ref t12[i]);
@@ -3484,9 +3484,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -3567,9 +3567,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -3720,7 +3720,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -3763,7 +3763,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -3801,7 +3801,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i], ref t9[i], ref t10[i], ref t11[i], ref t12[i], ref t13[i]);
@@ -3838,9 +3838,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -3924,9 +3924,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -4083,7 +4083,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -4127,7 +4127,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -4166,7 +4166,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i], ref t9[i], ref t10[i], ref t11[i], ref t12[i], ref t13[i], ref t14[i]);
@@ -4204,9 +4204,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -4293,9 +4293,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -4458,7 +4458,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk
@@ -4503,7 +4503,7 @@ namespace Myriad.ECS.Queries
 		/// <summary>
 		/// Ensure the collection has capacity to add a certain number of items
 		/// </summary>
-		public void EnsureCapacity(int capacity);
+		public void AddCapacity(int capacity);
 	}
 }
 
@@ -4543,7 +4543,7 @@ namespace Myriad.ECS.Worlds
             {
 				var e = chunk.Entities.Span;
 
-                _collector.EnsureCapacity(e.Length);
+                _collector.AddCapacity(e.Length);
 
                 for (var i = e.Length - 1; i >= 0; i--)
                     _collector.Add(e[i], ref t0[i], ref t1[i], ref t2[i], ref t3[i], ref t4[i], ref t5[i], ref t6[i], ref t7[i], ref t8[i], ref t9[i], ref t10[i], ref t11[i], ref t12[i], ref t13[i], ref t14[i], ref t15[i]);
@@ -4582,9 +4582,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add(e);
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -4674,9 +4674,9 @@ namespace Myriad.ECS.Worlds
                 _list.Add((e, t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15));
             }
 
-            public void EnsureCapacity(int capacity)
+            public void AddCapacity(int capacity)
             {
-                _list.EnsureCapacity(capacity);
+                _list.EnsureCapacity(_list.Count + capacity);
             }
 		}
 
@@ -4845,7 +4845,7 @@ namespace Myriad.ECS.Worlds
 
 			// Ensure collection has capacity for everything we're about to add
 			var count = query.Count();
-            q.EnsureCapacity(count);
+            q.AddCapacity(count);
 
 			// Execute query, collecting results
 			return ExecuteChunk

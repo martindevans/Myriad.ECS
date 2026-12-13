@@ -375,7 +375,13 @@ public sealed class QueryDescription
         /// <inheritdoc />
         public int CompareTo(ArchetypeMatch other)
         {
-            return Archetype.Hash.CompareTo(other.Archetype.Hash);
+            var hashCompare = Archetype.Hash.CompareTo(other.Archetype.Hash);
+            if (hashCompare != 0)
+                return hashCompare;
+
+            // ArchetypeHash is XOR-based, so distinct component sets can collide;
+            // tie-break on the unique ID so CompareTo only returns 0 for the same archetype.
+            return Archetype.ArchetypeId.CompareTo(other.Archetype.ArchetypeId);
         }
     }
     #endregion
