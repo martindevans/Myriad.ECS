@@ -177,7 +177,7 @@ internal sealed partial class Chunk
 
         // If the word is out of range the bit can't possibly be set
         var wordIndex = index >> 5;
-        if (_bits == null || wordIndex > _bits.Length)
+        if (_bits == null || wordIndex >= _bits.Length)
             return false;
 
         // Get the bit
@@ -197,7 +197,7 @@ internal sealed partial class Chunk
 
         // If index is out of range grow the array now
         var wordIndex = index >> 5;
-        if (_bits == null || _bits.Length < wordIndex)
+        if (_bits == null || _bits.Length <= wordIndex)
         {
             var bits2 = new uint[wordIndex + 1];
             _bits?.AsSpan().CopyTo(bits2.AsSpan());
