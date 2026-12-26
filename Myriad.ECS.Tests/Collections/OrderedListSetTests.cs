@@ -52,6 +52,55 @@ public class OrderedListSetTests
     }
 
     [TestMethod]
+    public void AddRange_OrderedListSet_EmptyThis()
+    {
+        var set = new OrderedListSet<int>();
+
+        var other = new OrderedListSet<int>();
+        other.Add(3);
+        other.Add(1);
+        other.Add(2);
+
+        set.AddRange(other);
+
+        Assert.AreEqual(3, set.Count);
+        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, set.ToArray());
+    }
+
+    [TestMethod]
+    public void AddRange_OrderedListSet_NonEmptyThis()
+    {
+        var set = new OrderedListSet<int>();
+        set.Add(1);
+        set.Add(2);
+        set.Add(3);
+
+        var other = new OrderedListSet<int>();
+        other.Add(3);
+        other.Add(4);
+        other.Add(5);
+
+        set.AddRange(other);
+
+        // Duplicates must be collapsed and the result kept sorted
+        Assert.AreEqual(5, set.Count);
+        CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5 }, set.ToArray());
+    }
+
+    [TestMethod]
+    public void AddRange_OrderedListSet_EmptyOther()
+    {
+        var set = new OrderedListSet<int>();
+        set.Add(1);
+        set.Add(2);
+
+        set.AddRange(new OrderedListSet<int>());
+
+        Assert.AreEqual(2, set.Count);
+        CollectionAssert.AreEqual(new[] { 1, 2 }, set.ToArray());
+    }
+
+    [TestMethod]
     public void AddUnique()
     {
         var set = new OrderedListSet<int>();

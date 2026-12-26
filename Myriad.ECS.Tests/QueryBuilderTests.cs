@@ -253,6 +253,75 @@ public class QueryBuilderTests
     }
 
     [TestMethod]
+    public void Clone_CopiesAllParts()
+    {
+        var q = new QueryBuilder()
+             .Include<ComponentInt16>()
+             .Exclude<ComponentInt32>()
+             .ExactlyOneOf<ComponentFloat>()
+             .AtLeastOneOf<ComponentInt64>();
+
+        var clone = q.Clone();
+
+        // The clone has the same contents in every category
+        CollectionAssert.AreEqual(q.Included.ToArray(), clone.Included.ToArray());
+        CollectionAssert.AreEqual(q.Excluded.ToArray(), clone.Excluded.ToArray());
+        CollectionAssert.AreEqual(q.ExactlyOnes.ToArray(), clone.ExactlyOnes.ToArray());
+        CollectionAssert.AreEqual(q.AtLeastOnes.ToArray(), clone.AtLeastOnes.ToArray());
+
+        Assert.IsTrue(clone.IsIncluded<ComponentInt16>());
+        Assert.IsTrue(clone.IsExcluded<ComponentInt32>());
+        Assert.IsTrue(clone.IsExactlyOneOf<ComponentFloat>());
+        Assert.IsTrue(clone.IsAtLeastOneOf<ComponentInt64>());
+    }
+
+    [TestMethod]
+    public void Clone_ModifyingCloneDoesNotAffectOriginal()
+    {
+        var q = new QueryBuilder()
+             .Include<ComponentInt16>()
+             .Exclude<ComponentInt32>()
+             .ExactlyOneOf<ComponentFloat>()
+             .AtLeastOneOf<ComponentInt64>();
+
+        var clone = q.Clone();
+
+        // Modifying the clone must not change the original
+        clone
+            .Include<ComponentByte>()
+            .Exclude<ComponentVector3>()
+            .ExactlyOneOf<Component1>()
+            .AtLeastOneOf<Component2>();
+
+        Assert.IsTrue(clone.IsIncluded<ComponentByte>());
+        Assert.IsFalse(q.IsIncluded<ComponentByte>());
+
+        Assert.IsTrue(clone.IsExcluded<ComponentVector3>());
+        Assert.IsFalse(q.IsExcluded<ComponentVector3>());
+
+        Assert.IsTrue(clone.IsExactlyOneOf<Component1>());
+        Assert.IsFalse(q.IsExactlyOneOf<Component1>());
+
+        Assert.IsTrue(clone.IsAtLeastOneOf<Component2>());
+        Assert.IsFalse(q.IsAtLeastOneOf<Component2>());
+
+        // ...and modifying the original must not change the clone
+        q
+            .Include<ComponentVector3>()
+            .Exclude<Component1>()
+            .AtLeastOneOf<Component3>();
+
+        Assert.IsTrue(q.IsIncluded<ComponentVector3>());
+        Assert.IsFalse(clone.IsIncluded<ComponentVector3>());
+
+        Assert.IsTrue(q.IsExcluded<Component1>());
+        Assert.IsFalse(clone.IsExcluded<Component1>());
+
+        Assert.IsTrue(q.IsAtLeastOneOf<Component3>());
+        Assert.IsFalse(clone.IsAtLeastOneOf<Component3>());
+    }
+
+    [TestMethod]
     public void BuildTwiceSharesParts()
     {
         var world = new WorldBuilder().Build();

@@ -64,6 +64,31 @@ public class CommandBufferTests
     }
 
     [TestMethod]
+    public void RemoveOnAlreadyDeadEntityIsDroppedAtPlayback()
+    {
+        var world = new WorldBuilder().Build();
+        var buffer = new CommandBuffer(world);
+
+        // Create an entity, then delete it in a first playback
+        var eb = buffer.Create().Set(new ComponentFloat(1f));
+        var resolver = buffer.Playback();
+        var entity = eb.Resolve();
+        resolver.Dispose();
+
+        buffer.Delete(entity);
+        buffer.Playback().Dispose();
+        Assert.IsFalse(entity.Exists());
+
+        // Modifications to a dead entity are valid no-ops, but the delete must
+        // still discard any pending modifications (including pending removes)
+        buffer.Remove<ComponentFloat>(entity);
+        buffer.Delete(entity);
+
+        using var finalResolver = buffer.Playback();
+        Assert.IsFalse(entity.Exists());
+    }
+
+    [TestMethod]
     public void CreateEntity()
     {
         var world = new WorldBuilder().Build();

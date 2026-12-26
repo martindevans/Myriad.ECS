@@ -170,6 +170,27 @@ public class CommandBufferCrossWorldTests
     }
 
     [TestMethod]
+    public void DeleteWithEntityFromAnotherWorldThrows()
+    {
+        var worldA = new WorldBuilder().Build();
+        var worldB = new WorldBuilder().Build();
+
+        var eA = CreateEntity(worldA);
+        var eB = CreateEntity(worldB);
+
+        var cmd = new CommandBuffer(worldA);
+
+        Assert.Throws<ArgumentException>(() => cmd.Delete(eB));
+
+        // A rejected operation must not delete anything in world A
+        using var resolver = cmd.Playback();
+        Assert.IsTrue(eA.Exists());
+
+        // ...nor in world B
+        Assert.IsTrue(eB.Exists());
+    }
+
+    [TestMethod]
     public void DeleteWithEntitiesFromAnotherWorldThrows()
     {
         var worldA = new WorldBuilder().Build();

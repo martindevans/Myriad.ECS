@@ -86,6 +86,31 @@ public class EntityTests
     }
 
     [TestMethod]
+    public void EntityGetHashCode()
+    {
+        var w = new WorldBuilder().Build();
+        var b = new CommandBuffer(w);
+
+        var eb1 = b.Create().Set(new ComponentInt16(1));
+        var eb2 = b.Create().Set(new ComponentInt16(2));
+        using var resolver = b.Playback();
+        var entity1 = eb1.Resolve();
+        var entity2 = eb2.Resolve();
+
+        // The hash code must be that of the underlying ID
+        Assert.AreEqual(entity1.ID.GetHashCode(), entity1.GetHashCode());
+
+        // Entities with the same ID must have the same hash code, even if
+        // they reference different worlds (hash code depends only on the ID)
+        var sameIdDifferentWorld = new Entity(entity1.ID, new WorldBuilder().Build());
+        Assert.AreEqual(entity1.GetHashCode(), sameIdDifferentWorld.GetHashCode());
+        Assert.AreEqual(sameIdDifferentWorld.GetHashCode(), entity1.GetHashCode());
+
+        // Entities with different IDs should have different hash codes
+        Assert.AreNotEqual(entity1.GetHashCode(), entity2.GetHashCode());
+    }
+
+    [TestMethod]
     public void CompareEntityWithSelf()
     {
         var w = new WorldBuilder().Build();

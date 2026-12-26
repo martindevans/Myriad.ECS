@@ -124,6 +124,13 @@ public class QueryDescriptionTests
 
         Assert.IsNotNull(a);
         Assert.AreEqual(1, a.Count);
+
+        Assert.AreEqual(a.Count, q.CountArchetypes());
+
+        q.Count(out var ee, out var cc, out var aa);
+        Assert.AreEqual(0, ee);
+        Assert.AreEqual(0, cc);
+        Assert.AreEqual(1, aa);
     }
 
     [TestMethod]
@@ -406,7 +413,7 @@ public class QueryDescriptionTests
     {
         // Create some random entities
         var w = new WorldBuilder().Build();
-        TestHelpers.SetupRandomEntities(w).Playback().Dispose();
+        TestHelpers.SetupRandomEntities(w, count:10_000).Playback().Dispose();
 
         // Create a query for entities to count
         var qc = new QueryBuilder()
@@ -721,6 +728,11 @@ public class QueryDescriptionTests
         // Check threshold
         Assert.IsTrue(q.IsCountGreaterThan(expected - 1));
         Assert.IsTrue(q.IsCountGreaterThan(0));
+
+        q.Count(out var ec, out var cc, out var ac);
+        Assert.AreEqual(q.Count(), ec);
+        Assert.AreEqual(q.CountChunks(), cc);
+        Assert.AreEqual(q.CountArchetypes(), ac);
     }
 
     [TestMethod]
@@ -791,5 +803,51 @@ public class QueryDescriptionTests
 
         // Check count
         Assert.AreEqual(expected, q.CountChunks());
+    }
+
+    [TestMethod]
+    public void OverwriteDisposable_DisposesOldValue()
+    {
+        var w = new WorldBuilder().Build();
+
+        var box = new BoxedInt();
+        var cmd = new CommandBuffer(w);
+        var e = cmd.Create().Set(new TestDisposable(box));
+        using var resolver = cmd.Playback();
+        var entity = e.Resolve();
+
+        var q = new QueryBuilder().Include<TestDisposable>().Build(w);
+        var count = q.Overwrite(new TestDisposable(box));
+
+        Assert.AreEqual(1, count);
+        Assert.AreEqual(1, box.Value);
+    }
+
+    [TestMethod]
+    public void OverwriteDisposable_LazyFollowUpWorkIsExecuted()
+    {
+        var w = new WorldBuilder().Build();
+
+        var cmd = new CommandBuffer(w);
+
+        // A target entity which the disposable will delete when it is disposed
+        var te = cmd.Create();
+        var resolver = cmd.Playback();
+        var target = te.Resolve();
+        resolver.Dispose();
+
+        var e = cmd.Create().Set(new TestDisposableLazy(new BoxedInt()) { Target = target });
+        cmd.Playback().Dispose();
+
+        Assert.IsTrue(target.Exists());
+
+        var q = new QueryBuilder().Include<TestDisposableLazy>().Build(w);
+        var count = q.Overwrite(new TestDisposableLazy(new BoxedInt()));
+
+        Assert.AreEqual(1, count);
+
+        // The disposal must have run, and the follow-up delete it enqueued into
+        // the lazy buffer must have been played back
+        Assert.IsFalse(target.Exists());
     }
 }

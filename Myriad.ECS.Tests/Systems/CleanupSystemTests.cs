@@ -43,7 +43,7 @@ public class CleanupSystemTests
         Assert.IsTrue(a.IsDisposed);
         Assert.IsTrue(b.IsDisposed);
         Assert.IsTrue(c.IsDisposed);
-        CollectionAssert.AreEquivalent(new[] { "a", "b", "c" }, log);
+        CollectionAssert.AreEqual(new[] { "a", "b", "c" }, log);
     }
 
     [TestMethod]
@@ -58,7 +58,7 @@ public class CleanupSystemTests
 
         Assert.IsTrue(a.IsDisposed);
         Assert.IsTrue(b.IsDisposed);
-        CollectionAssert.AreEquivalent(new[] { "a", "b" }, log);
+        CollectionAssert.AreEqual(new[] { "a", "b" }, log);
     }
 
     [TestMethod]
@@ -78,7 +78,7 @@ public class CleanupSystemTests
         system.Dispose();
 
         Assert.IsTrue(a.IsDisposed);
-        CollectionAssert.AreEquivalent(new[] { "a" }, log);
+        CollectionAssert.AreEqual(new[] { "a" }, log);
     }
 
     [TestMethod]
@@ -91,7 +91,7 @@ public class CleanupSystemTests
         system.Dispose();
         system.Dispose();
 
-        CollectionAssert.AreEquivalent(new[] { "a" }, log);
+        CollectionAssert.AreEqual(new[] { "a" }, log);
     }
 
     [TestMethod]
@@ -105,6 +105,6 @@ public class CleanupSystemTests
         group.Dispose();
 
         Assert.IsTrue(a.IsDisposed);
-        CollectionAssert.AreEquivalent(new[] { "a" }, log);
+        CollectionAssert.AreEqual(new[] { "a" }, log);
     }
 }
