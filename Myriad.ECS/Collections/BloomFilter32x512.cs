@@ -61,7 +61,7 @@ internal struct BloomFilter32x512
     /// <returns></returns>
     public readonly bool MaybeIntersects(ref readonly BloomFilter32x512 other)
     {
-        // The same items have been added to all 6 sets, with different hashes.
+        // The same items have been added to all sets, with different hashes.
         // Therefore if _any_ of the sets do not intersect, then the overall
         // set does not intersect.
 

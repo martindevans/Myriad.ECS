@@ -1,8 +1,9 @@
-﻿using System.Collections;
+﻿using Myriad.ECS.IDs;
+using System.Collections;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Myriad.ECS.IDs;
 
 namespace Myriad.ECS.Collections;
 
@@ -468,6 +469,8 @@ internal class OrderedListSet<TItem>
         // instead of calling the equality implementation for every item individually.
         if (typeof(TItem) == typeof(ComponentID))
         {
+            Debug.Assert(Unsafe.SizeOf<ComponentID>() == sizeof(int));
+
             var aa = MemoryMarshal.Cast<TItem, int>(a);
             var bb = MemoryMarshal.Cast<TItem, int>(b);
             return aa.SequenceEqual(bb);

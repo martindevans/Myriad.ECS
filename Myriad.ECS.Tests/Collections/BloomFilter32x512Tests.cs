@@ -4,7 +4,7 @@ using Myriad.ECS.IDs;
 namespace Myriad.ECS.Tests.Collections;
 
 [TestClass]
-public class BloomFilter64X384Tests
+public class BloomFilter32x512Tests
 {
     [TestMethod]
     public void EmptyNotIntersect()

@@ -32,7 +32,7 @@ public class FrozenOrderedListSetTests
         Assert.AreEqual(0, set1.Count);
         Assert.AreEqual(0, set2.Count);
 
-        Assert.AreSame(set2, set2);
+        Assert.AreSame(set1, set2);
     }
 
     [TestMethod]
