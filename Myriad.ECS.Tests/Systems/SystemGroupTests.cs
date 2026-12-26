@@ -1,5 +1,4 @@
 ﻿using Myriad.ECS.Systems;
-using static Myriad.ECS.Tests.Systems.PhasedParallelSystemGroupTest;
 
 namespace Myriad.ECS.Tests.Systems;
 
