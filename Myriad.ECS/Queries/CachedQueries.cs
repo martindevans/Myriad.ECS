@@ -198,22 +198,12 @@ public partial class World
 
     // Cache of all queries with 1 included components.
     private readonly Dictionary<int, QueryDescription> _queryCache1 = [ ];
-    private readonly ReaderWriterLockSlim _lock1 = new();
 
     private QueryDescription GetCachedQuery(ComponentID id0)
     {
-        // Try to find query
-        _lock1.EnterReadLock();
-        try
-        {
-            // Find query that matches this types
-            if (_queryCache1.TryGetValue(id0.Value, out var q))
-                return q;
-        }
-        finally
-        {
-            _lock1.ExitReadLock();
-        }
+        // Find query that matches this types
+        if (_queryCache1.TryGetValue(id0.Value, out var q))
+            return q;
 
         // Didn't find one, create it now
         var include = FrozenOrderedListSet<ComponentID>.Create(stackalloc ComponentID[] { id0 });
@@ -229,22 +219,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock1.EnterWriteLock();
-        try
-        {
-            // Check if it's already in the cache (due to a race). If so, return the shared one.
-            if (_queryCache1.TryGetValue(id0.Value, out var existingQuery))
-                return existingQuery;
+        // Add query to the cache
+        _queryCache1[id0.Value] = query;
 
-            // Add query to the cache
-            _queryCache1[id0.Value] = query;
-
-            return query;
-        }
-        finally
-        {
-            _lock1.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -260,7 +238,6 @@ public partial class World
 
     // Cache of all queries with 2 included components. Key is the 2 component IDs combined together
     private readonly Dictionary<long, QueryDescription> _queryCache2 = [ ];
-    private readonly ReaderWriterLockSlim _lock2 = new();
 
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1)
     {
@@ -272,16 +249,8 @@ public partial class World
         var key = u.Long;
 
         // Find query that matches these types
-        _lock2.EnterReadLock();
-        try
-        {
-            if (_queryCache2.TryGetValue(key, out var q))
-                return q;
-        }
-        finally
-        {
-            _lock2.ExitReadLock();
-        }
+        if (_queryCache2.TryGetValue(key, out var q))
+            return q;
 
         // Didn't find one, create it now
         var include = FrozenOrderedListSet<ComponentID>.Create(stackalloc ComponentID[] { id0, id1 });
@@ -297,22 +266,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock2.EnterWriteLock();
-        try
-        {
-            // Check if it's already in the cache (due to a race). If so, return the shared one.
-            if (_queryCache2.TryGetValue(key, out var existingQuery))
-                return existingQuery;
+        // Add query to the cache
+        _queryCache2[key] = query;
 
-            // Add query to the cache
-            _queryCache2[key] = query;
-
-            return query;
-        }
-        finally
-        {
-            _lock2.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -335,8 +292,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache3 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock3 = new();
-
     
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2)
     {
@@ -350,23 +305,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+3);
 
-        _lock3.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache3.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache3.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache3.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock3.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -389,30 +343,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock3.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache3.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache3.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock3.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -441,8 +375,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache4 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock4 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3)
     {
@@ -457,23 +389,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+4);
 
-        _lock4.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache4.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache4.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache4.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock4.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -497,30 +428,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock4.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache4.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache4.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock4.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -551,8 +462,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache5 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock5 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4)
     {
@@ -568,23 +477,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+5);
 
-        _lock5.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache5.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache5.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache5.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock5.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -609,30 +517,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock5.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache5.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache5.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock5.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -665,8 +553,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache6 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock6 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5)
     {
@@ -683,23 +569,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+6);
 
-        _lock6.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache6.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache6.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache6.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock6.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -725,30 +610,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock6.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache6.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache6.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock6.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -783,8 +648,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache7 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock7 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6)
     {
@@ -802,23 +665,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+7);
 
-        _lock7.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache7.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache7.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache7.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock7.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -845,30 +707,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock7.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache7.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache7.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock7.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -905,8 +747,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache8 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock8 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7)
     {
@@ -925,23 +765,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+8);
 
-        _lock8.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache8.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache8.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache8.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock8.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -969,30 +808,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock8.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache8.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache8.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock8.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -1031,8 +850,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache9 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock9 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8)
     {
@@ -1052,23 +869,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+9);
 
-        _lock9.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache9.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache9.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache9.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock9.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -1097,30 +913,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock9.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache9.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache9.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock9.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -1161,8 +957,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache10 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock10 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8, ComponentID id9)
     {
@@ -1183,23 +977,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+10);
 
-        _lock10.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache10.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache10.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache10.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock10.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -1229,30 +1022,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock10.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache10.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache10.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock10.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -1295,8 +1068,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache11 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock11 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8, ComponentID id9, ComponentID id10)
     {
@@ -1318,23 +1089,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+11);
 
-        _lock11.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache11.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache11.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache11.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock11.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -1365,30 +1135,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock11.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache11.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache11.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock11.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -1433,8 +1183,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache12 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock12 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8, ComponentID id9, ComponentID id10, ComponentID id11)
     {
@@ -1457,23 +1205,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+12);
 
-        _lock12.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache12.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache12.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache12.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock12.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -1505,30 +1252,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock12.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache12.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache12.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock12.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -1575,8 +1302,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache13 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock13 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8, ComponentID id9, ComponentID id10, ComponentID id11, ComponentID id12)
     {
@@ -1600,23 +1325,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+13);
 
-        _lock13.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache13.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache13.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache13.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock13.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -1649,30 +1373,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock13.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache13.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache13.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock13.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -1721,8 +1425,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache14 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock14 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8, ComponentID id9, ComponentID id10, ComponentID id11, ComponentID id12, ComponentID id13)
     {
@@ -1747,23 +1449,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+14);
 
-        _lock14.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache14.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache14.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache14.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock14.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -1797,30 +1498,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock14.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache14.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache14.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock14.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -1871,8 +1552,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache15 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock15 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8, ComponentID id9, ComponentID id10, ComponentID id11, ComponentID id12, ComponentID id13, ComponentID id14)
     {
@@ -1898,23 +1577,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+15);
 
-        _lock15.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache15.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache15.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache15.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock15.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -1949,30 +1627,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock15.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache15.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache15.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock15.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
@@ -2025,8 +1683,6 @@ public partial class World
     // - The query itself
     private readonly Dictionary<ulong, List<(int[], QueryDescription)>> _queryCache16 = [ ];
 
-    private readonly ReaderWriterLockSlim _lock16 = new();
-
     [ExcludeFromCodeCoverage]
     private QueryDescription GetCachedQuery(ComponentID id0, ComponentID id1, ComponentID id2, ComponentID id3, ComponentID id4, ComponentID id5, ComponentID id6, ComponentID id7, ComponentID id8, ComponentID id9, ComponentID id10, ComponentID id11, ComponentID id12, ComponentID id13, ComponentID id14, ComponentID id15)
     {
@@ -2053,23 +1709,22 @@ public partial class World
 
         // Calculate hash of components, for fast rejection
         var byteSpan = MemoryMarshal.Cast<int, byte>(orderedComponents);
-        var hash = xxHash64.ComputeHash(byteSpan, seed: 42);
+        var hash = xxHash64.ComputeHash(byteSpan, seed: 42+16);
 
-        _lock16.EnterReadLock();
-        try
+        // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
+        // and then perform a linear search over the list to find a query with exactly the same set of components.
+        // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
+        // equality check, which should be very fast (SIMD accelerated).
+        if (!_queryCache16.TryGetValue(hash, out var list))
         {
-            // Hash collisions are possible but very unlikely. Use the hash to get a list of all queries with this hash
-            // and then perform a linear search over the list to find a query with exactly the same set of components.
-            // The list of components has been sorted into order (and is stored in order) so we can just do a direct span
-            // equality check, which should be very fast (SIMD accelerated).
-            if (_queryCache16.TryGetValue(hash, out var list))
-                foreach (var (c, q) in list)
-                    if (orderedComponents.SequenceEqual(c))
-                        return q;
+            list = [ ];
+            _queryCache16.Add(hash, list);
         }
-        finally
+        else
         {
-            _lock16.ExitReadLock();
+            foreach (var (c, q) in list)
+                if (orderedComponents.SequenceEqual(c))
+                    return q;
         }
 
         // Didn't find query, create it now
@@ -2105,30 +1760,10 @@ public partial class World
             FrozenOrderedListSet<ComponentID>.Empty
         );
 
-        _lock16.EnterWriteLock();
-        try
-        {
-            // Get or create list of items with this hash
-            if (!_queryCache16.TryGetValue(hash, out var list))
-            {
-                list = [ ];
-                _queryCache16.Add(hash, list);
-            }
+        // Add query to the cache
+        list.Add(([ ..orderedComponents ], query));
 
-            // Check again if a matching query has been added (in case of a race)
-            foreach (var (c, q) in list)
-                if (orderedComponents.SequenceEqual(c))
-                    return q;
-
-            // Add query to the cache
-            list.Add((orderedComponents.ToArray(), query));
-
-            return query;
-        }
-        finally
-        {
-            _lock16.ExitWriteLock();
-        }
+        return query;
     }
 
     /// <summary>
