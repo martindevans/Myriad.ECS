@@ -50,20 +50,19 @@ public interface ISystemGroup<TData>
 /// </summary>
 public sealed class SystemGroupItem<TData>
 {
-    private bool _enabled;
     /// <summary>
     /// Indicates if update calls will be made to this system.
     /// </summary>
     public bool Enabled
     {
-        get => _enabled;
+        get;
         set
         {
-            if (_enabled == value)
+            if (field == value)
                 return;
-            _enabled = value;
+            field = value;
 
-            if (!_enabled)
+            if (!field)
                 DisableSystem();
         }
     }

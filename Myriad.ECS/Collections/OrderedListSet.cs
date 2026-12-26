@@ -29,7 +29,9 @@ internal class OrderedListSet<TItem>
     public OrderedListSet(List<TItem> items)
     {
         _items.AddRange(items);
+
         _items.Sort();
+        DeduplicateSortedList(_items);
     }
 
     public OrderedListSet(ReadOnlySpan<TItem> items)
@@ -39,12 +41,15 @@ internal class OrderedListSet<TItem>
             _items.Add(item);
 
         _items.Sort();
+        DeduplicateSortedList(_items);
     }
 
     internal OrderedListSet(HashSet<TItem> items)
     {
         _items.AddRange(items);
         _items.Sort();
+
+        // No need to deduplicate since it's a set
     }
 
     public OrderedListSet(OrderedListSet<TItem> items)
@@ -61,6 +66,28 @@ internal class OrderedListSet<TItem>
             _items.Add(item);
 
         // No need to sort since it's already an ordered set.
+    }
+
+    /// <summary>
+    /// Remove any duplicates from a sorted list, in place.
+    /// </summary>
+    /// <param name="sorted">A sorted list. Duplicates will be adjacent.</param>
+    private static void DeduplicateSortedList(List<TItem> sorted)
+    {
+        if (sorted.Count < 2)
+            return;
+
+        // Compact the list by copying each unique item forward.
+        // `write - 1` is always the last item we've kept.
+        var write = 1;
+        for (var read = 1; read < sorted.Count; read++)
+        {
+            if (!sorted[read].Equals(sorted[write - 1]))
+                sorted[write++] = sorted[read];
+        }
+
+        // Remove the tail of leftovers we've overwritten.
+        sorted.RemoveRange(write, sorted.Count - write);
     }
     #endregion
 
