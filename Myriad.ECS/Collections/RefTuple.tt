@@ -77,13 +77,6 @@ public readonly struct RefT<T>
 <# for (var i = 1; i <= PARAM_COUNT; i++)
 {
 	var tparams = string.Join(", ", Enumerable.Range(0, i).Select(x => "T" + x));
-	var refparams = string.Join(", ", Enumerable.Range(0, i).Select(x => "ref T" + x));
-
-	var refparamstup = refparams;
-	if (i > 1)
-	{
-		refparamstup = "RefTuple" + "<" + tparams + ">";
-	}
 #>
 
 <#= CoverageAttribute(i) #>

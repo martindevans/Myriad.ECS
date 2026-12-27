@@ -14,7 +14,6 @@ public sealed class QueryDescription
 {
     // Cache of result from last time TryMatch was called
     private MatchResult? _result;
-    private readonly ReaderWriterLockSlim _resultLock = new();
     private readonly OrderedListSet<ComponentID> _temporarySet = [];
 
     private readonly BloomFilter32x512 _includeBloom;
@@ -214,79 +213,58 @@ public sealed class QueryDescription
     /// <returns></returns>
     public FrozenOrderedListSet<ArchetypeMatch> GetArchetypes()
     {
-        // Quick check if we already have a non-stale result
-        _resultLock.EnterReadLock();
-        try
+        // If this query has never been evaluated before do it now
+        if (_result == null)
         {
-            if (_result != null && !_result.Value.IsStale(World))
-                return _result.Value.Archetypes;
-        }
-        finally
-        {
-            _resultLock.ExitReadLock();
-        }
-
-        // We don't have a valid cached result, calculate it now
-        _resultLock.EnterWriteLock();
-        try
-        {
-            // If this query has never been evaluated before do it now
-            if (_result == null)
+            // Check every archetype
+            var matches = new List<ArchetypeMatch>();
+            for (var i = 0; i < World.Archetypes.Count; i++)
             {
-                // Check every archetype
-                var matches = new List<ArchetypeMatch>();
-                for (var i = 0; i < World.Archetypes.Count; i++)
-                {
-                    var item = World.Archetypes[i];
-                    if (TryMatch(item) is ArchetypeMatch m)
-                        matches.Add(m);
-                }
-
-                // Store result for next time
-                _result = new MatchResult(World.Archetypes.Count, FrozenOrderedListSet<ArchetypeMatch>.Create(matches));
-
-                // Return matches
-                return _result.Value.Archetypes;
+                var item = World.Archetypes[i];
+                if (TryMatch(item) is ArchetypeMatch m)
+                    matches.Add(m);
             }
 
-            // If the number of archetypes has changed since last time regenerate the cache
-            if (_result.Value.IsStale(World))
-            {
-                // Lazy copy of the match set, in case there are no matches
-                var copy = default(OrderedListSet<ArchetypeMatch>?);
+            // Store result for next time
+            _result = new MatchResult(World.Archetypes.Count, FrozenOrderedListSet<ArchetypeMatch>.Create(matches));
 
-                // Check every new archetype
-                for (var i = _result.Value.ArchetypeWatermark; i < World.Archetypes.Count; i++)
-                {
-                    var m = TryMatch(World.Archetypes[i]);
-                    if (m == null)
-                        continue;
-
-                    // Lazy copy the set now that we know we need it
-                    copy ??= new OrderedListSet<ArchetypeMatch>(_result.Value.Archetypes);
-
-                    // Add the match
-                    copy.Add(m.Value);
-                }
-
-                if (copy == null)
-                {
-                    // Copy is null, that means nothing new was found, just use the old result with the new watermark
-                    _result = new MatchResult(World.Archetypes.Count, _result.Value.Archetypes);
-                }
-                else
-                {
-                    // Create a new match result
-                    _result = new MatchResult(World.Archetypes.Count, FrozenOrderedListSet<ArchetypeMatch>.Create(copy));
-                }
-            }
-
+            // Return matches
             return _result.Value.Archetypes;
         }
-        finally
+
+        // If the number of archetypes has changed since last time regenerate the cache
+        if (_result.Value.IsStale(World))
         {
-            _resultLock.ExitWriteLock();
+            // Lazy copy of the match set, in case there are no matches
+            var copy = default(OrderedListSet<ArchetypeMatch>?);
+
+            // Check every new archetype
+            for (var i = _result.Value.ArchetypeWatermark; i < World.Archetypes.Count; i++)
+            {
+                var m = TryMatch(World.Archetypes[i]);
+                if (m == null)
+                    continue;
+
+                // Lazy copy the set now that we know we need it
+                copy ??= new OrderedListSet<ArchetypeMatch>(_result.Value.Archetypes);
+
+                // Add the match
+                copy.Add(m.Value);
+            }
+
+            if (copy == null)
+            {
+                // Copy is null, that means nothing new was found, just use the old result with the new watermark
+                _result = new MatchResult(World.Archetypes.Count, _result.Value.Archetypes);
+            }
+            else
+            {
+                // Create a new match result
+                _result = new MatchResult(World.Archetypes.Count, FrozenOrderedListSet<ArchetypeMatch>.Create(copy));
+            }
         }
+
+        return _result.Value.Archetypes;
     }
 
     private ArchetypeMatch? TryMatch(Archetype archetype)
