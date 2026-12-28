@@ -1,10 +1,11 @@
-﻿using System.Numerics;
-using BenchmarkDotNet.Attributes;
+﻿using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Diagnosers;
 using Benchmarks.Components;
 using Myriad.ECS;
 using Myriad.ECS.Command;
 using Myriad.ECS.Queries;
 using Myriad.ECS.Worlds;
+using System.Numerics;
 
 namespace Benchmarks;
 
@@ -12,9 +13,11 @@ namespace Benchmarks;
 //[ThreadingDiagnoser]
 //[MemoryDiagnoser]
 //[ShortRunJob]
+
+[HardwareCounters(HardwareCounter.TotalCycles, HardwareCounter.InstructionRetired, HardwareCounter.BranchMispredictions)]
 public class QueryBenchmark
 {
-    [Params(100_000, 1_000_000)]
+    [Params(10_000, 5_000_000)]
     public int EntityCount = 1_000_000;
 
     private World _world = null!;
