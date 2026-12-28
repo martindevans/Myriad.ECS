@@ -1,6 +1,7 @@
 ﻿using Myriad.ECS.Collections;
 using Myriad.ECS.IDs;
 using Myriad.ECS.xxHash;
+using System.Runtime.InteropServices;
 
 namespace Myriad.ECS.Worlds.Archetypes;
 
@@ -27,15 +28,13 @@ internal readonly record struct ArchetypeHash
 
     private static long Toggle(long value, ComponentID component)
     {
-        unsafe
-        {
-            // Hash component value to smear bits across 64 bit hash space
-            var cv = component.Value;
-            var v = unchecked((long)xxHash64.ComputeHash(new Span<byte>(&cv, 4), 17));
+        // Hash component value to smear bits across 64 bit hash space
+        var cv = component.Value;
+        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref cv, 1));
+        var v = unchecked((long)xxHash64.ComputeHash(bytes, 17));
 
-            // xor this value to toggle it in the set
-            return value ^ v;
-        }
+        // xor this value to toggle it in the set
+        return value ^ v;
     }
 
     public override string ToString()
